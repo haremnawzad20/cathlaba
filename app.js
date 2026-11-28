@@ -8498,6 +8498,31 @@ function renderAdminSidebarMenu() {
                         </ul>
                     </li>
                 </ul>
+                <div class="sidebar-flyout">
+                    <div class="flyout-header">
+                        <span>🏢 المخازن والمستودعات</span>
+                    </div>
+                    <ul class="flyout-list">
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-store1' ? 'active' : ''}" data-tab="tab-store1">
+                                <span class="menu-icon">🏦</span>
+                                <span>مخزن رقم 1 (الرئيسي)</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-store2' ? 'active' : ''}" data-tab="tab-store2">
+                                <span class="menu-icon">🏬</span>
+                                <span>مخزن رقم 2 (الصرف)</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-grand-total' ? 'active' : ''}" data-tab="tab-grand-total">
+                                <span class="menu-icon">📦</span>
+                                <span>المجموع الكلي للمواد</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             `;
             adminMenu.appendChild(div);
         } else if (key === 'invoices') {
@@ -8570,6 +8595,49 @@ function renderAdminSidebarMenu() {
                         </ul>
                     </li>
                 </ul>
+                <div class="sidebar-flyout">
+                    <div class="flyout-header">
+                        <span>🧾 الفواتير وقوائم التوريد</span>
+                    </div>
+                    <ul class="flyout-list">
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-add-material' ? 'active' : ''}" data-tab="tab-add-material">
+                                <span class="menu-icon">➕</span>
+                                <span>إنشاء فاتورة جديدة</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-saved-receipts' ? 'active' : ''}" data-tab="tab-saved-receipts">
+                                <span class="menu-icon">📋</span>
+                                <span>جميع الفواتير المحفوظة</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-system-materials' ? 'active' : ''}" data-tab="tab-system-materials">
+                                <span class="menu-icon">📦</span>
+                                <span>تفاصيل المواد المدخلة</span>
+                            </button>
+                        </li>
+                        ${state.Invoices && state.Invoices.length > 0 ? `
+                            <li style="padding: 6px 14px 2px; font-size: 0.72rem; color: var(--text-secondary); border-top: 1px dashed var(--border-color); margin-top: 4px;">
+                                قائمة الفواتير (${state.Invoices.length}):
+                            </li>
+                            ${state.Invoices.slice(0, 5).map(inv => {
+                                const invNum = inv.invoice_number ? `#${inv.invoice_number}` : inv.id.slice(-5);
+                                const supplier = inv.supplier_name || 'توريد';
+                                return `
+                                    <li>
+                                        <button class="flyout-item" onclick="openInvoiceDirectly('${inv.id}')" style="font-size: 0.8rem; padding: 7px 14px;">
+                                            <span>${inv.status === 'draft' ? '📝' : '📄'}</span>
+                                            <span style="flex:1; text-align:right;">فاتورة ${invNum} (${supplier})</span>
+                                            <span class="tag ${inv.status}" style="font-size: 0.62rem; padding: 1px 4px;">${inv.status === 'draft' ? 'مسودة' : 'معتمد'}</span>
+                                        </button>
+                                    </li>
+                                `;
+                            }).join('')}
+                        ` : ''}
+                    </ul>
+                </div>
             `;
             adminMenu.appendChild(divInvoices);
         } else if (key === 'orders') {
@@ -8612,6 +8680,39 @@ function renderAdminSidebarMenu() {
                         </ul>
                     </li>
                 </ul>
+                <div class="sidebar-flyout">
+                    <div class="flyout-header">
+                        <span>📥 طلبيات الزبائن</span>
+                        ${pendingCount > 0 ? `<span class="badge" style="background:#ef4444; color:#fff; font-size:0.7rem; padding:2px 6px; border-radius:10px;">${pendingCount} معلق</span>` : ''}
+                    </div>
+                    <ul class="flyout-list">
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-admin-create-order' ? 'active' : ''}" data-tab="tab-admin-create-order" onclick="openAdminCreateOrderScreen()">
+                                <span class="menu-icon">➕</span>
+                                <span>صرف / تسجيل طلبية جديدة</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-orders' && currentAdminOrdersFilter === 'all' ? 'active' : ''}" data-tab="tab-orders" onclick="setAdminOrdersFilter('all')">
+                                <span class="menu-icon">📋</span>
+                                <span>كل الطلبيات</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-orders' && currentAdminOrdersFilter === 'pending' ? 'active' : ''}" data-tab="tab-orders" onclick="setAdminOrdersFilter('pending')">
+                                <span class="menu-icon">⏳</span>
+                                <span style="flex:1; text-align:right;">الطلبات المعلقة</span>
+                                ${pendingCount > 0 ? `<span class="badge-count" style="position:static; margin-right:auto;">${pendingCount}</span>` : ''}
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-orders' && currentAdminOrdersFilter === 'completed' ? 'active' : ''}" data-tab="tab-orders" onclick="setAdminOrdersFilter('completed')">
+                                <span class="menu-icon">✅</span>
+                                <span>الطلبيات المكتملة</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             `;
             adminMenu.appendChild(div);
         } else if (key === 'reports') {
@@ -8653,6 +8754,37 @@ function renderAdminSidebarMenu() {
                         </ul>
                     </li>
                 </ul>
+                <div class="sidebar-flyout">
+                    <div class="flyout-header">
+                        <span>📊 التقارير والإحصائيات</span>
+                    </div>
+                    <ul class="flyout-list">
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-issue-reports' ? 'active' : ''}" data-tab="tab-issue-reports" onclick="onOpenIssueReportsTab()">
+                                <span class="menu-icon">📋</span>
+                                <span>تقارير صرف المواد</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-transactions' ? 'active' : ''}" data-tab="tab-transactions">
+                                <span class="menu-icon">⏳</span>
+                                <span>سجل الحركة والتاريخ</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-forecast' ? 'active' : ''}" data-tab="tab-forecast">
+                                <span class="menu-icon">🤖</span>
+                                <span>تخمين صرفيات المواد</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item" onclick="exportPDFReport()">
+                                <span class="menu-icon">🖨️</span>
+                                <span>طباعة تقرير PDF</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             `;
             adminMenu.appendChild(div);
         } else if (key === 'settings') {
@@ -8673,6 +8805,25 @@ function renderAdminSidebarMenu() {
                         </button>
                     </li>
                 </ul>
+                <div class="sidebar-flyout">
+                    <div class="flyout-header">
+                        <span>⚙️ إعدادات النظام</span>
+                    </div>
+                    <ul class="flyout-list">
+                        <li>
+                            <button class="flyout-item" onclick="openCategoriesSettingsModal()">
+                                <span class="menu-icon">🏷️</span>
+                                <span>إدارة التصنيفات</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item" onclick="openSystemSettingsModal()">
+                                <span class="menu-icon">⚙️</span>
+                                <span>الإعدادات العامة</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             `;
             adminMenu.appendChild(div);
         }
@@ -8817,38 +8968,118 @@ function setupThemeToggle() {
     if (themeBtn) themeBtn.innerHTML = state.theme === 'dark' ? '☀️ مظهر مضيء' : '🌙 مظهر داكن';
 }
 
-// 12. تشغيل وإدارة القائمة الجانبية المنسدلة للجوال
+// ================= 12. تشغيل وإدارة طي وتوسيع القائمة الجانبية (Sidebar Toggle & Collapsed Mode) =================
+function updateSidebarToggleIcon(isCollapsed) {
+    const iconContainer = document.getElementById('sidebar-toggle-icon');
+    if (!iconContainer) return;
+
+    if (isCollapsed) {
+        // أيقونة السهم المتجه للداخل/اليمين للتوسيع (مثل صورة 2)
+        iconContainer.innerHTML = `
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="21" y1="6" x2="3" y2="6"></line>
+                <line x1="21" y1="12" x2="10" y2="12"></line>
+                <line x1="21" y1="18" x2="3" y2="18"></line>
+                <polyline points="7 9 3 12 7 15"></polyline>
+            </svg>
+        `;
+    } else {
+        // أيقونة السهم المتجه للخارج/اليسار للطي (مثل صورة 1)
+        iconContainer.innerHTML = `
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="14" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+                <polyline points="17 9 21 12 17 15"></polyline>
+            </svg>
+        `;
+    }
+}
+window.updateSidebarToggleIcon = updateSidebarToggleIcon;
+
+function toggleSidebarCollapse() {
+    const sidebar = document.querySelector('.sidebar');
+    const appLayout = document.querySelector('.app-layout');
+    const isMobile = window.innerWidth < 992;
+
+    if (isMobile) {
+        if (sidebar) {
+            let overlay = document.querySelector('.sidebar-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.className = 'sidebar-overlay';
+                document.body.appendChild(overlay);
+                overlay.addEventListener('click', () => {
+                    sidebar.classList.remove('show');
+                    overlay.classList.remove('show');
+                });
+            }
+            sidebar.classList.toggle('show');
+            overlay.classList.toggle('show');
+        }
+        return;
+    }
+
+    // على أجهزة الكمبيوتر (Desktop): طي وتوسيع القائمة الجانبية
+    const isCurrentlyCollapsed = sidebar ? sidebar.classList.contains('collapsed') : false;
+    const shouldCollapse = !isCurrentlyCollapsed;
+
+    if (sidebar) {
+        sidebar.classList.toggle('collapsed', shouldCollapse);
+    }
+    if (appLayout) {
+        appLayout.classList.toggle('sidebar-collapsed', shouldCollapse);
+    }
+
+    // حفظ التفضيل في localStorage
+    localStorage.setItem('cath_sidebar_collapsed', shouldCollapse ? 'true' : 'false');
+
+    // تحديث أيقونة الزر
+    updateSidebarToggleIcon(shouldCollapse);
+}
+window.toggleSidebarCollapse = toggleSidebarCollapse;
+
 function setupSidebarToggle() {
     const toggleBtn = document.getElementById('sidebar-toggle-btn');
     const sidebar = document.querySelector('.sidebar');
-    
-    if (toggleBtn && sidebar) {
+    const appLayout = document.querySelector('.app-layout');
+
+    // استرجاع حالة الطي المحفوظة للكمبيوتر
+    if (window.innerWidth >= 992) {
+        const savedCollapsed = localStorage.getItem('cath_sidebar_collapsed') === 'true';
+        if (savedCollapsed) {
+            if (sidebar) sidebar.classList.add('collapsed');
+            if (appLayout) appLayout.classList.add('sidebar-collapsed');
+            updateSidebarToggleIcon(true);
+        } else {
+            updateSidebarToggleIcon(false);
+        }
+    } else {
+        updateSidebarToggleIcon(false);
+    }
+
+    if (toggleBtn) {
+        toggleBtn.onclick = (e) => {
+            e.stopPropagation();
+            toggleSidebarCollapse();
+        };
+    }
+
+    // إعداد Overlay للجوال
+    if (sidebar) {
         let overlay = document.querySelector('.sidebar-overlay');
         if (!overlay) {
             overlay = document.createElement('div');
             overlay.className = 'sidebar-overlay';
             document.body.appendChild(overlay);
+            overlay.addEventListener('click', () => {
+                sidebar.classList.remove('show');
+                overlay.classList.remove('show');
+            });
         }
-        
-        const closeSidebar = () => {
-            sidebar.classList.remove('show');
-            overlay.classList.remove('show');
-        };
-        
-        toggleBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            sidebar.classList.toggle('show');
-            overlay.classList.toggle('show');
-        });
-        
-        overlay.addEventListener('click', closeSidebar);
-        
-        // إغلاق القائمة عند النقر على أي عنصر بداخلها في الجوال
-        sidebar.querySelectorAll('.menu-item').forEach(item => {
-            item.addEventListener('click', closeSidebar);
-        });
     }
 }
+window.setupSidebarToggle = setupSidebarToggle;
 
 // 13. البحث
 function setupSearch() {
