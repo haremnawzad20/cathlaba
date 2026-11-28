@@ -1357,12 +1357,41 @@ function checkAuthentication() {
     }
 }
 
-// عرض لوحة تحكم الأدمن
-function renderAdminDashboard() {
+// تحديث إحصائيات لوحة تحكم الأدمن (المجموع الكلي، رصيد مخزن 1، رصيد مخزن 2، إجمالي القيمة)
+// قاعدة الاحتساب: إذا بحثت أعطني حسب بحث، وإذا ما بحثت أعطني حسب تصنيف
+function updateAdminDashboardStats() {
+    const searchInput = document.getElementById('admin-search-input');
+    const rawSearch = searchInput ? searchInput.value.trim() : '';
+    const searchVal = rawSearch.toLowerCase();
+
     let filteredMaterials = state.materials;
     let filterSuffix = '';
-    
-    if (currentAdminCategoryFilter !== 'all') {
+
+    if (searchVal) {
+        // إذا قام المستخدم بالبحث: نحسب الإحصائيات حسب المادة المبحوث عنها
+        if (currentAdminCategoryFilter !== 'all') {
+            const inCat = state.materials.filter(m => 
+                m.category === currentAdminCategoryFilter && 
+                ((m.name && m.name.toLowerCase().includes(searchVal)) || 
+                 (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal)))
+            );
+            if (inCat.length > 0 || !state.materials.some(m => (m.name && m.name.toLowerCase().includes(searchVal)) || (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal)))) {
+                filteredMaterials = inCat;
+            } else {
+                filteredMaterials = state.materials.filter(m => 
+                    (m.name && m.name.toLowerCase().includes(searchVal)) || 
+                    (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))
+                );
+            }
+        } else {
+            filteredMaterials = state.materials.filter(m => 
+                (m.name && m.name.toLowerCase().includes(searchVal)) || 
+                (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))
+            );
+        }
+        filterSuffix = ` (بحث: ${rawSearch})`;
+    } else if (currentAdminCategoryFilter !== 'all') {
+        // إذا لم يكن هناك بحث: نحسب الإحصائيات حسب التصنيف المختار
         filteredMaterials = state.materials.filter(m => m.category === currentAdminCategoryFilter);
         filterSuffix = ` (تصنيف: ${currentAdminCategoryFilter})`;
     }
@@ -1377,24 +1406,41 @@ function renderAdminDashboard() {
     const totalVal = store1Val + store2Val;
     
     const pendingOrders = state.orders.filter(o => o.status === 'pending').length;
-    const alertsCount = getExpiryAlerts().length;
 
-    // تحديث عناوين الإحصائيات لتوضيح التصنيف النشط
-    document.getElementById('stat-grand-total-title').innerText = `المجموع الكلي للمواد${filterSuffix}`;
-    document.getElementById('stat-store1-title').innerText = `رصيد مخزن رقم 1 (الرئيسي)${filterSuffix}`;
-    document.getElementById('stat-store2-title').innerText = `رصيد مخزن رقم 2 (الفرعي)${filterSuffix}`;
-    document.getElementById('stat-total-value-title').innerText = `إجمالي قيمة المستودعات${filterSuffix}`;
+    // تحديث عناوين البطاقات الأربعة لتوضيح ما إذا كانت تعرض نتائج بحث أو تصنيف
+    const elGrandTotalTitle = document.getElementById('stat-grand-total-title');
+    if (elGrandTotalTitle) elGrandTotalTitle.innerText = `المجموع الكلي للمواد${filterSuffix}`;
 
-    document.getElementById('stat-grand-total').innerText = grandTotalQty;
+    const elStore1Title = document.getElementById('stat-store1-title');
+    if (elStore1Title) elStore1Title.innerText = `رصيد مخزن رقم 1 (الرئيسي)${filterSuffix}`;
 
-    document.getElementById('stat-store1').innerText = store1Qty;
-    document.getElementById('stat-store1-value').innerText = `القيمة: ${store1Val.toLocaleString('ar-EG')} د.ع`;
+    const elStore2Title = document.getElementById('stat-store2-title');
+    if (elStore2Title) elStore2Title.innerText = `رصيد مخزن رقم 2 (الفرعي)${filterSuffix}`;
+
+    const elTotalValTitle = document.getElementById('stat-total-value-title');
+    if (elTotalValTitle) elTotalValTitle.innerText = `إجمالي قيمة المستودعات${filterSuffix}`;
+
+    // تحديث القيم الرقمية
+    const elGrandTotal = document.getElementById('stat-grand-total');
+    if (elGrandTotal) elGrandTotal.innerText = grandTotalQty;
+
+    const elStore1 = document.getElementById('stat-store1');
+    if (elStore1) elStore1.innerText = store1Qty;
+
+    const elStore1Val = document.getElementById('stat-store1-value');
+    if (elStore1Val) elStore1Val.innerText = `القيمة: ${store1Val.toLocaleString('ar-EG')} د.ع`;
     
-    document.getElementById('stat-store2').innerText = store2Qty;
-    document.getElementById('stat-store2-value').innerText = `القيمة: ${store2Val.toLocaleString('ar-EG')} د.ع`;
+    const elStore2 = document.getElementById('stat-store2');
+    if (elStore2) elStore2.innerText = store2Qty;
+
+    const elStore2Val = document.getElementById('stat-store2-value');
+    if (elStore2Val) elStore2Val.innerText = `القيمة: ${store2Val.toLocaleString('ar-EG')} د.ع`;
     
-    document.getElementById('stat-total-value').innerText = `${totalVal.toLocaleString('ar-EG')} د.ع`;
-    document.getElementById('stat-pending-orders').innerText = pendingOrders;
+    const elTotalVal = document.getElementById('stat-total-value');
+    if (elTotalVal) elTotalVal.innerText = `${totalVal.toLocaleString('ar-EG')} د.ع`;
+
+    const elPendingOrders = document.getElementById('stat-pending-orders');
+    if (elPendingOrders) elPendingOrders.innerText = pendingOrders;
     
     const pendingOrdersBadge = document.getElementById('alert-bell-badge');
     if (pendingOrdersBadge) {
@@ -1405,6 +1451,12 @@ function renderAdminDashboard() {
             pendingOrdersBadge.classList.add('hidden');
         }
     }
+}
+window.updateAdminDashboardStats = updateAdminDashboardStats;
+
+// عرض لوحة تحكم الأدمن
+function renderAdminDashboard() {
+    updateAdminDashboardStats();
 
     renderStore1Table();
     renderStore2Table();
@@ -1989,19 +2041,32 @@ function renderPaginationButtons(storeKey, totalItems) {
 function renderStore1Table() {
     const tbody = document.getElementById('store1-tbody');
     tbody.innerHTML = '';
-    const searchVal = document.getElementById('admin-search-input').value.toLowerCase();
+    const searchVal = document.getElementById('admin-search-input').value.toLowerCase().trim();
 
     let store1Items = state.materials.filter(m => m.store === 'store1');
 
-    if (currentAdminCategoryFilter !== 'all') {
-        store1Items = store1Items.filter(m => m.category === currentAdminCategoryFilter);
-    }
-
     if (searchVal) {
-        store1Items = store1Items.filter(mat => 
-            mat.name.toLowerCase().includes(searchVal) || 
-            mat.batchNumber.toLowerCase().includes(searchVal)
-        );
+        if (currentAdminCategoryFilter !== 'all') {
+            const inCat = store1Items.filter(m => m.category === currentAdminCategoryFilter && (
+                (m.name && m.name.toLowerCase().includes(searchVal)) || 
+                (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))
+            ));
+            if (inCat.length > 0 || !state.materials.some(m => m.store === 'store1' && ((m.name && m.name.toLowerCase().includes(searchVal)) || (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))))) {
+                store1Items = inCat;
+            } else {
+                store1Items = store1Items.filter(mat => 
+                    (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                    (mat.batchNumber && mat.batchNumber.toLowerCase().includes(searchVal))
+                );
+            }
+        } else {
+            store1Items = store1Items.filter(mat => 
+                (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                (mat.batchNumber && mat.batchNumber.toLowerCase().includes(searchVal))
+            );
+        }
+    } else if (currentAdminCategoryFilter !== 'all') {
+        store1Items = store1Items.filter(m => m.category === currentAdminCategoryFilter);
     }
 
     // فرز المواد حسب خيار الترتيب المختار
@@ -2061,19 +2126,32 @@ function renderStore1Table() {
 function renderStore2Table() {
     const tbody = document.getElementById('store2-tbody');
     tbody.innerHTML = '';
-    const searchVal = document.getElementById('admin-search-input').value.toLowerCase();
+    const searchVal = document.getElementById('admin-search-input').value.toLowerCase().trim();
 
     let store2Items = state.materials.filter(m => m.store === 'store2');
 
-    if (currentAdminCategoryFilter !== 'all') {
-        store2Items = store2Items.filter(m => m.category === currentAdminCategoryFilter);
-    }
-
     if (searchVal) {
-        store2Items = store2Items.filter(mat => 
-            mat.name.toLowerCase().includes(searchVal) || 
-            mat.batchNumber.toLowerCase().includes(searchVal)
-        );
+        if (currentAdminCategoryFilter !== 'all') {
+            const inCat = store2Items.filter(m => m.category === currentAdminCategoryFilter && (
+                (m.name && m.name.toLowerCase().includes(searchVal)) || 
+                (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))
+            ));
+            if (inCat.length > 0 || !state.materials.some(m => m.store === 'store2' && ((m.name && m.name.toLowerCase().includes(searchVal)) || (m.batchNumber && m.batchNumber.toLowerCase().includes(searchVal))))) {
+                store2Items = inCat;
+            } else {
+                store2Items = store2Items.filter(mat => 
+                    (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                    (mat.batchNumber && mat.batchNumber.toLowerCase().includes(searchVal))
+                );
+            }
+        } else {
+            store2Items = store2Items.filter(mat => 
+                (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                (mat.batchNumber && mat.batchNumber.toLowerCase().includes(searchVal))
+            );
+        }
+    } else if (currentAdminCategoryFilter !== 'all') {
+        store2Items = store2Items.filter(m => m.category === currentAdminCategoryFilter);
     }
 
     // فرز المواد حسب خيار الترتيب المختار
@@ -2132,16 +2210,32 @@ function renderStore2Table() {
 function renderGrandTotalTable() {
     const tbody = document.getElementById('grand-total-tbody');
     tbody.innerHTML = '';
-    const searchVal = document.getElementById('admin-search-input').value.toLowerCase();
+    const searchVal = document.getElementById('admin-search-input').value.toLowerCase().trim();
 
     let totals = getGrandTotalMaterials();
 
-    if (currentAdminCategoryFilter !== 'all') {
-        totals = totals.filter(m => m.category === currentAdminCategoryFilter);
-    }
-
     if (searchVal) {
-        totals = totals.filter(mat => mat.name.toLowerCase().includes(searchVal));
+        if (currentAdminCategoryFilter !== 'all') {
+            const inCat = totals.filter(m => m.category === currentAdminCategoryFilter && (
+                (m.name && m.name.toLowerCase().includes(searchVal)) || 
+                (m.batches && m.batches.some(b => b.batchNumber && b.batchNumber.toLowerCase().includes(searchVal)))
+            ));
+            if (inCat.length > 0 || !totals.some(m => (m.name && m.name.toLowerCase().includes(searchVal)) || (m.batches && m.batches.some(b => b.batchNumber && b.batchNumber.toLowerCase().includes(searchVal))))) {
+                totals = inCat;
+            } else {
+                totals = totals.filter(mat => 
+                    (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                    (mat.batches && mat.batches.some(b => b.batchNumber && b.batchNumber.toLowerCase().includes(searchVal)))
+                );
+            }
+        } else {
+            totals = totals.filter(mat => 
+                (mat.name && mat.name.toLowerCase().includes(searchVal)) || 
+                (mat.batches && mat.batches.some(b => b.batchNumber && b.batchNumber.toLowerCase().includes(searchVal)))
+            );
+        }
+    } else if (currentAdminCategoryFilter !== 'all') {
+        totals = totals.filter(m => m.category === currentAdminCategoryFilter);
     }
 
     // فرز المواد حسب خيار الترتيب المختار
@@ -5609,6 +5703,9 @@ function setAdminCategoryFilter(category) {
     if (select) {
         select.value = category;
     }
+    if (paginationConfig.store1) paginationConfig.store1.page = 1;
+    if (paginationConfig.store2) paginationConfig.store2.page = 1;
+    if (paginationConfig['grand-total']) paginationConfig['grand-total'].page = 1;
     renderAdminDashboard();
 }
 
@@ -9153,6 +9250,10 @@ function setupSearch() {
     const adminSearch = document.getElementById('admin-search-input');
     if (adminSearch) {
         adminSearch.addEventListener('input', () => {
+            if (paginationConfig.store1) paginationConfig.store1.page = 1;
+            if (paginationConfig.store2) paginationConfig.store2.page = 1;
+            if (paginationConfig['grand-total']) paginationConfig['grand-total'].page = 1;
+            updateAdminDashboardStats();
             renderStore1Table();
             renderStore2Table();
             renderGrandTotalTable();
