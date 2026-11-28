@@ -4691,14 +4691,20 @@ function submitApproveOrder() {
     }
 }
 
-// ================= دوال إنشاء وصرف طلبيات الزبائن مباشرة من حساب الأدمن =================
+// ================= دوال شاشة ومودال إنشاء وصرف طلبيات الزبائن مباشرة من حساب الأدمن =================
 let adminNewOrderItems = [];
 
-function openAdminCreateOrderModal() {
-    adminNewOrderItems = [];
-    
-    // تعبئة قائمة الزبائن المتاحة في النظام
-    const custSelect = document.getElementById('admin-neworder-customer');
+function openAdminCreateOrderScreen() {
+    switchTab('tab-admin-create-order');
+
+    // تاريخ اليوم
+    const dateEl = document.getElementById('screen-neworder-date');
+    if (dateEl) {
+        dateEl.value = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // تعبئة قائمة الزبائن المتاحة في النظام للشاشة
+    const custSelect = document.getElementById('screen-neworder-customer');
     if (custSelect) {
         custSelect.innerHTML = `
             <option value="catheter">شعبة القسطرة</option>
@@ -4713,21 +4719,17 @@ function openAdminCreateOrderModal() {
         }
     }
 
-    const storeSelect = document.getElementById('admin-neworder-store');
+    const storeSelect = document.getElementById('screen-neworder-store');
     if (storeSelect) storeSelect.value = 'store2';
 
-    const notesInput = document.getElementById('admin-neworder-notes');
-    if (notesInput) notesInput.value = '';
-
-    onAdminNewOrderStoreChange();
-    renderAdminNewOrderItemsTable();
-    openModal('admin-create-order-modal');
+    onAdminNewOrderScreenStoreChange();
+    renderAdminNewOrderScreenItemsTable();
 }
-window.openAdminCreateOrderModal = openAdminCreateOrderModal;
+window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
 
-function onAdminNewOrderStoreChange() {
-    const store = document.getElementById('admin-neworder-store') ? document.getElementById('admin-neworder-store').value : 'store2';
-    const matSelect = document.getElementById('admin-neworder-mat-select');
+function onAdminNewOrderScreenStoreChange() {
+    const store = document.getElementById('screen-neworder-store') ? document.getElementById('screen-neworder-store').value : 'store2';
+    const matSelect = document.getElementById('screen-neworder-mat-select');
     if (!matSelect) return;
 
     let availableMaterials = (state.materials || []).filter(m => m.quantity > 0);
@@ -4744,17 +4746,17 @@ function onAdminNewOrderStoreChange() {
         matSelect.innerHTML += `<option value="${encodeURIComponent(name)}">${name} (متوفر: ${totalQty})</option>`;
     });
 
-    onAdminNewOrderMatChange();
+    onAdminNewOrderScreenMatChange();
 }
-window.onAdminNewOrderStoreChange = onAdminNewOrderStoreChange;
+window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
 
-function onAdminNewOrderMatChange() {
-    const storeEl = document.getElementById('admin-neworder-store');
+function onAdminNewOrderScreenMatChange() {
+    const storeEl = document.getElementById('screen-neworder-store');
     const store = storeEl ? storeEl.value : 'store2';
-    const matSelect = document.getElementById('admin-neworder-mat-select');
-    const batchSelect = document.getElementById('admin-neworder-batch-select');
-    const hintEl = document.getElementById('admin-neworder-stock-hint');
-    const qtyInput = document.getElementById('admin-neworder-qty');
+    const matSelect = document.getElementById('screen-neworder-mat-select');
+    const batchSelect = document.getElementById('screen-neworder-batch-select');
+    const hintEl = document.getElementById('screen-neworder-stock-hint');
+    const qtyInput = document.getElementById('screen-neworder-qty');
     
     if (!matSelect || !batchSelect) return;
 
@@ -4769,12 +4771,11 @@ function onAdminNewOrderMatChange() {
     if (store !== 'all') {
         matching = matching.filter(m => m.store === store);
     }
-    // ترتيب تصاعدي حسب تاريخ الصلاحية
     matching.sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
 
     const totalQty = matching.reduce((s, m) => s + m.quantity, 0);
     if (hintEl) {
-        hintEl.innerHTML = `الرصيد المتاح حالياً لهذه المادة: <strong style="color:var(--primary); font-size:0.9rem;">${totalQty}</strong> قطعة`;
+        hintEl.innerHTML = `الرصيد المتاح حالياً لهذه المادة: <strong style="color:var(--primary); font-size:0.95rem;">${totalQty}</strong> قطعة`;
     }
     if (qtyInput) {
         qtyInput.max = totalQty;
@@ -4787,14 +4788,14 @@ function onAdminNewOrderMatChange() {
         batchSelect.innerHTML += `<option value="${m.id}">وجبة: ${m.batchNumber} | نفاذ: ${m.expiryDate} | متوفر: ${m.quantity} (${sLabel})</option>`;
     });
 }
-window.onAdminNewOrderMatChange = onAdminNewOrderMatChange;
+window.onAdminNewOrderScreenMatChange = onAdminNewOrderScreenMatChange;
 
-function adminNewOrderAddItem() {
-    const storeEl = document.getElementById('admin-neworder-store');
+function adminNewOrderScreenAddItem() {
+    const storeEl = document.getElementById('screen-neworder-store');
     const store = storeEl ? storeEl.value : 'store2';
-    const matSelect = document.getElementById('admin-neworder-mat-select');
-    const batchSelect = document.getElementById('admin-neworder-batch-select');
-    const qtyInput = document.getElementById('admin-neworder-qty');
+    const matSelect = document.getElementById('screen-neworder-mat-select');
+    const batchSelect = document.getElementById('screen-neworder-batch-select');
+    const qtyInput = document.getElementById('screen-neworder-qty');
 
     const rawName = matSelect.value ? decodeURIComponent(matSelect.value) : '';
     if (!rawName) {
@@ -4857,48 +4858,68 @@ function adminNewOrderAddItem() {
     });
 
     showToast(`تمت إضافة ${qty} قطعة من "${rawName}" للطلبية`, 'success');
-    renderAdminNewOrderItemsTable();
-    onAdminNewOrderMatChange();
+    renderAdminNewOrderScreenItemsTable();
+    onAdminNewOrderScreenMatChange();
 }
-window.adminNewOrderAddItem = adminNewOrderAddItem;
+window.adminNewOrderScreenAddItem = adminNewOrderScreenAddItem;
 
-function renderAdminNewOrderItemsTable() {
-    const tbody = document.getElementById('admin-neworder-items-tbody');
+function renderAdminNewOrderScreenItemsTable() {
+    const tbody = document.getElementById('screen-neworder-items-tbody');
+    const badge = document.getElementById('screen-neworder-count-badge');
+    const totalTypesEl = document.getElementById('screen-neworder-total-types');
+    const totalQtyEl = document.getElementById('screen-neworder-total-qty');
+
+    const totalQty = adminNewOrderItems.reduce((s, i) => s + i.quantity, 0);
+    const uniqueTypes = new Set(adminNewOrderItems.map(i => i.name)).size;
+
+    if (badge) badge.innerText = `${adminNewOrderItems.length} مواد مدرجة`;
+    if (totalTypesEl) totalTypesEl.innerText = uniqueTypes;
+    if (totalQtyEl) totalQtyEl.innerText = totalQty;
+
     if (!tbody) return;
 
     if (adminNewOrderItems.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-secondary); padding:20px;">لم يتم إضافة أي مادة للقائمة بعد. اختر مادة واضغط "إضافة".</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-secondary); padding:30px;">لم يتم إضافة أي مادة للقائمة بعد. اختر مادة من الأعلى واضغط "➕ إضافة للقائمة".</td></tr>`;
         return;
     }
 
     tbody.innerHTML = adminNewOrderItems.map((item, idx) => `
         <tr>
             <td style="text-align:center;">${idx + 1}</td>
-            <td style="font-weight:700;">${item.name}</td>
-            <td style="text-align:center;"><small>${item.batchLabel}</small></td>
+            <td style="font-weight:700; color:var(--text-primary);">${item.name}</td>
+            <td style="text-align:center;"><span style="font-family:monospace; background:var(--bg-secondary); padding:2px 6px; border-radius:4px;">${item.batchLabel}</span></td>
             <td style="text-align:center;"><span class="tag" style="font-size:0.75rem;">${item.storeLabel}</span></td>
-            <td style="text-align:center; font-weight:bold; color:var(--primary);">${item.quantity} قطعة</td>
+            <td style="text-align:center; font-weight:bold; color:var(--primary); font-size:1.05rem;">${item.quantity} قطعة</td>
             <td style="text-align:center;">
-                <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.75rem; background:var(--danger-bg); color:#fca5a5;" onclick="adminNewOrderRemoveItem(${idx})">✕</button>
+                <button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem; background:var(--danger-bg); color:#fca5a5; border:1px solid rgba(239, 68, 68, 0.2);" onclick="adminNewOrderScreenRemoveItem(${idx})">🗑️ إزالة</button>
             </td>
         </tr>
     `).join('');
 }
-window.renderAdminNewOrderItemsTable = renderAdminNewOrderItemsTable;
+window.renderAdminNewOrderScreenItemsTable = renderAdminNewOrderScreenItemsTable;
 
-function adminNewOrderRemoveItem(idx) {
+function adminNewOrderScreenRemoveItem(idx) {
     adminNewOrderItems.splice(idx, 1);
-    renderAdminNewOrderItemsTable();
+    renderAdminNewOrderScreenItemsTable();
 }
-window.adminNewOrderRemoveItem = adminNewOrderRemoveItem;
+window.adminNewOrderScreenRemoveItem = adminNewOrderScreenRemoveItem;
 
-function submitAdminCreateOrderForm() {
+function resetAdminNewOrderScreen() {
+    adminNewOrderItems = [];
+    const notesInput = document.getElementById('screen-neworder-notes');
+    if (notesInput) notesInput.value = '';
+    renderAdminNewOrderScreenItemsTable();
+    onAdminNewOrderScreenMatChange();
+}
+window.resetAdminNewOrderScreen = resetAdminNewOrderScreen;
+
+function submitAdminCreateOrderScreenForm() {
     if (adminNewOrderItems.length === 0) {
-        showToast('يرجى إضافة مادة واحدة على الأقل إلى قائمة الطلبية', 'warning');
+        showToast('يرجى إضافة مادة واحدة على الأقل إلى قائمة الطلبية قبل التأكيد', 'warning');
         return;
     }
 
-    const customerUsername = document.getElementById('admin-neworder-customer').value;
+    const customerUsername = document.getElementById('screen-neworder-customer').value;
     let customerDisplayName = 'شعبة القسطرة';
     if (customerUsername === 'transfers') {
         customerDisplayName = 'المناقلات';
@@ -4906,7 +4927,7 @@ function submitAdminCreateOrderForm() {
         customerDisplayName = state.users[customerUsername].name;
     }
 
-    const notes = document.getElementById('admin-neworder-notes').value.trim() || 'صرف وتجهيز مباشر من الإدارة';
+    const notes = (document.getElementById('screen-neworder-notes') ? document.getElementById('screen-neworder-notes').value.trim() : '') || 'صرف وتجهيز مباشر من الإدارة';
 
     // تنفيذ الصرف لكل مادة
     const dispatchedBatches = [];
@@ -5018,14 +5039,27 @@ function submitAdminCreateOrderForm() {
     selectedAdminOrderId = newOrder.id;
 
     state.save();
-    closeModal('admin-create-order-modal');
-    adminNewOrderItems = [];
+    resetAdminNewOrderScreen();
 
-    showToast(`تم توثيق وصرف قائمة الطلبية بنجاح لصالح (${customerDisplayName}) وإدراجها في طلبيات الزبائن الواردة`, 'success');
+    showToast(`تم توثيق وصرف قائمة الطلبية بنجاح لصالح (${customerDisplayName}) وإدراجها في طلبيات الزبائن الواردة <a href="javascript:void(0)" onclick="switchTab('tab-orders')" style="color:#ffffff; text-decoration:underline; font-weight:bold; margin-right:8px;">[عرض الطلبية ➔]</a>`, 'success');
     renderAdminDashboard();
     if (typeof renderAdminOrdersTable === 'function') {
         renderAdminOrdersTable();
     }
+
+    // الانتقال المباشر لشاشة طلبيات الزبائن الواردة لمعاينة الطلب المصروف
+    switchTab('tab-orders');
+}
+window.submitAdminCreateOrderScreenForm = submitAdminCreateOrderScreenForm;
+
+// توافق مع المودال القديم وزر فتح الشاشة
+function openAdminCreateOrderModal() {
+    openAdminCreateOrderScreen();
+}
+window.openAdminCreateOrderModal = openAdminCreateOrderModal;
+
+function submitAdminCreateOrderForm() {
+    submitAdminCreateOrderScreenForm();
 }
 window.submitAdminCreateOrderForm = submitAdminCreateOrderForm;
 
@@ -5061,7 +5095,9 @@ function switchTab(tabId) {
     }
 
     // 3. تهيئة أو إعادة رسم جداول التبويبات عند الدخول إليها
-    if (tabId === 'tab-add-material') {
+    if (tabId === 'tab-admin-create-order') {
+        openAdminCreateOrderScreen();
+    } else if (tabId === 'tab-add-material') {
         const tbody = document.getElementById('invoice-grid-tbody');
         if (tbody && tbody.children.length === 0) {
             initNewReceiptDraft();
@@ -7827,6 +7863,14 @@ window.adminNewOrderAddItem = adminNewOrderAddItem;
 window.renderAdminNewOrderItemsTable = renderAdminNewOrderItemsTable;
 window.adminNewOrderRemoveItem = adminNewOrderRemoveItem;
 window.submitAdminCreateOrderForm = submitAdminCreateOrderForm;
+window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
+window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
+window.onAdminNewOrderScreenMatChange = onAdminNewOrderScreenMatChange;
+window.adminNewOrderScreenAddItem = adminNewOrderScreenAddItem;
+window.renderAdminNewOrderScreenItemsTable = renderAdminNewOrderScreenItemsTable;
+window.adminNewOrderScreenRemoveItem = adminNewOrderScreenRemoveItem;
+window.resetAdminNewOrderScreen = resetAdminNewOrderScreen;
+window.submitAdminCreateOrderScreenForm = submitAdminCreateOrderScreenForm;
 window.switchToOrdersTab = switchToOrdersTab;
 
 // دالة لتطبيق الفرز وتحديث الجداول
@@ -8040,6 +8084,12 @@ function renderAdminSidebarMenu() {
                             <span class="submenu-arrow">▼</span>
                         </button>
                         <ul id="orders-submenu" class="submenu-list ${isOrdersOpen ? '' : 'collapsed'}">
+                            <li>
+                                <button class="menu-item tab-btn ${activeTab === 'tab-admin-create-order' ? 'active' : ''}" data-tab="tab-admin-create-order" onclick="openAdminCreateOrderScreen()">
+                                    <span class="menu-icon">➕</span>
+                                    <span class="menu-text">صرف / تسجيل طلبية جديدة</span>
+                                </button>
+                            </li>
                             <li>
                                 <button class="menu-item tab-btn ${activeTab === 'tab-orders' && currentAdminOrdersFilter === 'all' ? 'active' : ''}" data-tab="tab-orders" onclick="setAdminOrdersFilter('all')">
                                     <span class="menu-icon">📋</span>
