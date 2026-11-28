@@ -116,6 +116,11 @@ class AppState {
         this.orders = JSON.parse(localStorage.getItem('cath_orders')) || MOCK_ORDERS;
         this.categories = JSON.parse(localStorage.getItem('cath_categories')) || DEFAULT_CATEGORIES;
         this.users = JSON.parse(localStorage.getItem('cath_users')) || DEFAULT_USERS;
+        try {
+            this.currentUser = JSON.parse(sessionStorage.getItem('cath_user')) || null;
+        } catch(e) {
+            this.currentUser = null;
+        }
         this.systemConfig = JSON.parse(localStorage.getItem('cath_config')) || DEFAULT_CONFIG;
         // استعادة المظهر الداكن الأصلي المطلوب
         if (!localStorage.getItem('cath_theme_restored_dark_v2')) {
@@ -610,11 +615,37 @@ class AppState {
     }
 
     login(username, password) {
-        const user = this.users[username.toLowerCase().trim()];
-        if (user && user.password === password) {
-            this.currentUser = user;
-            sessionStorage.setItem('cath_user', JSON.stringify(user));
-            return true;
+        if (!username || !password) return false;
+        
+        let uname = username.toString().toLowerCase().trim();
+        // دعم أسماء المستخدمين الشائعة باللغة العربية
+        if (uname === 'ادمن' || uname === 'أدمن' || uname === 'أمين المخزن' || uname === 'امين المخزن') {
+            uname = 'admin';
+        } else if (uname === 'قسطرة' || uname === 'شعبة القسطرة' || uname === 'القسطرة') {
+            uname = 'catheter';
+        } else if (uname === 'مناقلات' || uname === 'شعبة المناقلات' || uname === 'المناقلات') {
+            uname = 'transfers';
+        }
+
+        // تحويل الأرقام العربية المشرقية (١٢٣) إلى أرقام غربية (123)
+        const normalizeDigits = (str) => {
+            return String(str || '').replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+        };
+
+        const cleanInputPass = normalizeDigits(password);
+
+        // البحث في المستخدمين أو استخدام الافتراضي كأمان
+        let user = (this.users && this.users[uname]) ? this.users[uname] : (DEFAULT_USERS[uname] || null);
+        
+        if (user) {
+            const userPass = normalizeDigits(user.password);
+            if (userPass === cleanInputPass) {
+                this.currentUser = user;
+                try {
+                    sessionStorage.setItem('cath_user', JSON.stringify(user));
+                } catch(e) {}
+                return true;
+            }
         }
         return false;
     }
@@ -5063,6 +5094,12 @@ function submitAdminCreateOrderForm() {
 }
 window.submitAdminCreateOrderForm = submitAdminCreateOrderForm;
 
+const onAdminNewOrderStoreChange = onAdminNewOrderScreenStoreChange;
+const onAdminNewOrderMatChange = onAdminNewOrderScreenMatChange;
+const adminNewOrderAddItem = adminNewOrderScreenAddItem;
+const renderAdminNewOrderItemsTable = renderAdminNewOrderScreenItemsTable;
+const adminNewOrderRemoveItem = adminNewOrderScreenRemoveItem;
+
 function switchToOrdersTab() {
     const btn = document.querySelector('.tab-btn[data-tab="tab-orders"]');
     if (btn) btn.click();
@@ -7857,12 +7894,12 @@ window.checkoutCart = checkoutCart;
 window.openDirectIssueModal = openDirectIssueModal;
 window.submitDirectIssueForm = submitDirectIssueForm;
 window.openAdminCreateOrderModal = openAdminCreateOrderModal;
-window.onAdminNewOrderStoreChange = onAdminNewOrderStoreChange;
-window.onAdminNewOrderMatChange = onAdminNewOrderMatChange;
-window.adminNewOrderAddItem = adminNewOrderAddItem;
-window.renderAdminNewOrderItemsTable = renderAdminNewOrderItemsTable;
-window.adminNewOrderRemoveItem = adminNewOrderRemoveItem;
-window.submitAdminCreateOrderForm = submitAdminCreateOrderForm;
+window.onAdminNewOrderStoreChange = onAdminNewOrderScreenStoreChange;
+window.onAdminNewOrderMatChange = onAdminNewOrderScreenMatChange;
+window.adminNewOrderAddItem = adminNewOrderScreenAddItem;
+window.renderAdminNewOrderItemsTable = renderAdminNewOrderScreenItemsTable;
+window.adminNewOrderRemoveItem = adminNewOrderScreenRemoveItem;
+window.submitAdminCreateOrderForm = submitAdminCreateOrderScreenForm;
 window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
 window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
 window.onAdminNewOrderScreenMatChange = onAdminNewOrderScreenMatChange;
