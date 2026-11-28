@@ -8414,6 +8414,18 @@ function toggleSubmenu(id) {
 }
 window.toggleSubmenu = toggleSubmenu;
 
+function openSystemMaterialsTab(storeFilter = 'all') {
+    switchTab('tab-system-materials');
+    const storeSelect = document.getElementById('system-materials-store-filter');
+    if (storeSelect) {
+        storeSelect.value = storeFilter;
+        if (typeof filterSystemMaterials === 'function') {
+            filterSystemMaterials();
+        }
+    }
+}
+window.openSystemMaterialsTab = openSystemMaterialsTab;
+
 // دالة لرسم القائمة الجانبية للأدمن ديناميكياً بناءً على الترتيب المختار
 function renderAdminSidebarMenu() {
     const adminMenu = document.getElementById('admin-sidebar-menu');
@@ -8449,6 +8461,12 @@ function renderAdminSidebarMenu() {
     const currentInvoicesSubmenu = document.getElementById('invoices-submenu');
     if (currentInvoicesSubmenu) {
         isInvoicesOpen = !currentInvoicesSubmenu.classList.contains('collapsed');
+    }
+
+    let isMaterialsSubmenuOpen = true;
+    const currentMatSubmenu = document.getElementById('system-materials-submenu');
+    if (currentMatSubmenu) {
+        isMaterialsSubmenuOpen = !currentMatSubmenu.classList.contains('collapsed');
     }
 
     const pendingCount = state.orders.filter(o => o.status === 'pending').length;
@@ -8586,10 +8604,37 @@ function renderAdminSidebarMenu() {
                                 </button>
                             </li>
                             <li>
-                                <button class="menu-item tab-btn ${activeTab === 'tab-system-materials' ? 'active' : ''}" data-tab="tab-system-materials">
+                                <button class="menu-item submenu-toggle ${isMaterialsSubmenuOpen ? 'active' : ''}" onclick="toggleSubmenu('system-materials-submenu')">
                                     <span class="menu-icon">📦</span>
                                     <span class="menu-text">تفاصيل المواد المدخلة</span>
+                                    <span class="submenu-arrow">▼</span>
                                 </button>
+                                <ul id="system-materials-submenu" class="nested-submenu-list ${isMaterialsSubmenuOpen ? '' : 'collapsed'}">
+                                    <li>
+                                        <button class="menu-item tab-btn ${activeTab === 'tab-system-materials' ? 'active' : ''}" data-tab="tab-system-materials" onclick="openSystemMaterialsTab('all')">
+                                            <span class="menu-icon">📋</span>
+                                            <span class="menu-text">كافة المواد المدخلة</span>
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button class="menu-item" onclick="openSystemMaterialsTab('store1')">
+                                            <span class="menu-icon">🏦</span>
+                                            <span class="menu-text">مواد مخزن 1 (الرئيسي)</span>
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button class="menu-item" onclick="openSystemMaterialsTab('store2')">
+                                            <span class="menu-icon">🏬</span>
+                                            <span class="menu-text">مواد مخزن 2 (الفرعي)</span>
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button class="menu-item" onclick="openQuickAddMaterial(null, '')">
+                                            <span class="menu-icon">➕</span>
+                                            <span class="menu-text">إضافة مادة جديدة</span>
+                                        </button>
+                                    </li>
+                                </ul>
                             </li>
                             ${invoicesListHtml}
                         </ul>
@@ -8612,10 +8657,31 @@ function renderAdminSidebarMenu() {
                                 <span>جميع الفواتير المحفوظة</span>
                             </button>
                         </li>
+                        <li style="padding: 6px 14px 2px; font-size: 0.72rem; color: var(--primary); font-weight: 700; border-top: 1px dashed var(--border-color); margin-top: 4px;">
+                            📦 تفاصيل المواد المدخلة:
+                        </li>
                         <li>
-                            <button class="flyout-item tab-btn ${activeTab === 'tab-system-materials' ? 'active' : ''}" data-tab="tab-system-materials">
-                                <span class="menu-icon">📦</span>
-                                <span>تفاصيل المواد المدخلة</span>
+                            <button class="flyout-item tab-btn ${activeTab === 'tab-system-materials' ? 'active' : ''}" data-tab="tab-system-materials" onclick="openSystemMaterialsTab('all')">
+                                <span class="menu-icon">📋</span>
+                                <span>كافة المواد المدخلة</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item" onclick="openSystemMaterialsTab('store1')">
+                                <span class="menu-icon">🏦</span>
+                                <span>مواد مخزن 1 (الرئيسي)</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item" onclick="openSystemMaterialsTab('store2')">
+                                <span class="menu-icon">🏬</span>
+                                <span>مواد مخزن 2 (الفرعي)</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button class="flyout-item" onclick="openQuickAddMaterial(null, '')">
+                                <span class="menu-icon">➕</span>
+                                <span>إضافة مادة جديدة</span>
                             </button>
                         </li>
                         ${state.Invoices && state.Invoices.length > 0 ? `
@@ -8639,6 +8705,7 @@ function renderAdminSidebarMenu() {
                     </ul>
                 </div>
             `;
+            adminMenu.appendChild(divInvoices);
             adminMenu.appendChild(divInvoices);
         } else if (key === 'orders') {
             const div = document.createElement('div');
