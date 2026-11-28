@@ -4751,7 +4751,24 @@ function initAdminCreateOrderScreen() {
     const storeSelect = document.getElementById('screen-neworder-store');
     if (storeSelect) storeSelect.value = 'store2';
 
-    onAdminNewOrderScreenStoreChange();
+    // تعبئة قائمة التصنيفات
+    const catSelect = document.getElementById('screen-neworder-cat-select');
+    if (catSelect) {
+        catSelect.innerHTML = `<option value="all">📁 كافة التصنيفات</option>`;
+        const categories = Array.from(new Set([
+            ...(state.categories || DEFAULT_CATEGORIES),
+            ...((state.materials || []).map(m => m.category).filter(Boolean))
+        ]));
+        categories.forEach(cat => {
+            catSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+        });
+        catSelect.value = 'all';
+    }
+
+    const searchInput = document.getElementById('screen-neworder-search');
+    if (searchInput) searchInput.value = '';
+
+    onAdminNewOrderScreenFilterChange();
     renderAdminNewOrderScreenItemsTable();
 }
 window.initAdminCreateOrderScreen = initAdminCreateOrderScreen;
@@ -4775,17 +4792,43 @@ function openAdminCreateOrderScreen() {
 window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
 
 function onAdminNewOrderScreenStoreChange() {
-    const store = document.getElementById('screen-neworder-store') ? document.getElementById('screen-neworder-store').value : 'store2';
+    onAdminNewOrderScreenFilterChange();
+}
+window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
+
+function onAdminNewOrderScreenFilterChange() {
+    const storeEl = document.getElementById('screen-neworder-store');
+    const store = storeEl ? storeEl.value : 'store2';
+    const catSelect = document.getElementById('screen-neworder-cat-select');
+    const selectedCat = catSelect ? catSelect.value : 'all';
+    const searchInput = document.getElementById('screen-neworder-search');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
     const matSelect = document.getElementById('screen-neworder-mat-select');
+    const countBadge = document.getElementById('screen-neworder-filter-count-badge');
     if (!matSelect) return;
 
     let availableMaterials = (state.materials || []).filter(m => m.quantity > 0);
     if (store !== 'all') {
         availableMaterials = availableMaterials.filter(m => m.store === store);
     }
+    if (selectedCat !== 'all') {
+        availableMaterials = availableMaterials.filter(m => (m.category || 'أخرى').trim().toLowerCase() === selectedCat.trim().toLowerCase());
+    }
+    if (query) {
+        const queryWords = query.split(/\s+/).filter(Boolean);
+        availableMaterials = availableMaterials.filter(m => {
+            const mName = (m.name || '').toLowerCase();
+            const mBatch = (m.batchNumber || '').toLowerCase();
+            return queryWords.every(word => mName.includes(word) || mBatch.includes(word));
+        });
+    }
 
     // استخراج أسماء المواد الفريدة
     const uniqueNames = [...new Set(availableMaterials.map(m => m.name))].sort();
+
+    if (countBadge) {
+        countBadge.innerText = `المواد المتاحة: ${uniqueNames.length} مادة`;
+    }
 
     matSelect.innerHTML = `<option value="">-- اختر المادة الطبية (${uniqueNames.length} مادة متوفرة) --</option>`;
     uniqueNames.forEach(name => {
@@ -4793,9 +4836,14 @@ function onAdminNewOrderScreenStoreChange() {
         matSelect.innerHTML += `<option value="${encodeURIComponent(name)}">${name} (متوفر: ${totalQty})</option>`;
     });
 
+    // إذا كانت نتيجة البحث مادة واحدة فقط، يتم تحديدها تلقائياً لتسهيل وسرعة العمل
+    if (uniqueNames.length === 1 && query) {
+        matSelect.value = encodeURIComponent(uniqueNames[0]);
+    }
+
     onAdminNewOrderScreenMatChange();
 }
-window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
+window.onAdminNewOrderScreenFilterChange = onAdminNewOrderScreenFilterChange;
 
 function onAdminNewOrderScreenMatChange() {
     const storeEl = document.getElementById('screen-neworder-store');
@@ -4955,8 +5003,12 @@ function resetAdminNewOrderScreen() {
     adminNewOrderItems = [];
     const notesInput = document.getElementById('screen-neworder-notes');
     if (notesInput) notesInput.value = '';
+    const searchInput = document.getElementById('screen-neworder-search');
+    if (searchInput) searchInput.value = '';
+    const catSelect = document.getElementById('screen-neworder-cat-select');
+    if (catSelect) catSelect.value = 'all';
     renderAdminNewOrderScreenItemsTable();
-    onAdminNewOrderScreenMatChange();
+    onAdminNewOrderScreenFilterChange();
 }
 window.resetAdminNewOrderScreen = resetAdminNewOrderScreen;
 
@@ -7918,6 +7970,8 @@ window.adminNewOrderRemoveItem = adminNewOrderScreenRemoveItem;
 window.submitAdminCreateOrderForm = submitAdminCreateOrderScreenForm;
 window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
 window.onAdminNewOrderScreenStoreChange = onAdminNewOrderScreenStoreChange;
+window.onAdminNewOrderScreenFilterChange = onAdminNewOrderScreenFilterChange;
+window.onAdminNewOrderFilterChange = onAdminNewOrderScreenFilterChange;
 window.onAdminNewOrderScreenMatChange = onAdminNewOrderScreenMatChange;
 window.adminNewOrderScreenAddItem = adminNewOrderScreenAddItem;
 window.renderAdminNewOrderScreenItemsTable = renderAdminNewOrderScreenItemsTable;
