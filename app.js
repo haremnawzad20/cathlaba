@@ -4725,9 +4725,7 @@ function submitApproveOrder() {
 // ================= دوال شاشة ومودال إنشاء وصرف طلبيات الزبائن مباشرة من حساب الأدمن =================
 let adminNewOrderItems = [];
 
-function openAdminCreateOrderScreen() {
-    switchTab('tab-admin-create-order');
-
+function initAdminCreateOrderScreen() {
     // تاريخ اليوم
     const dateEl = document.getElementById('screen-neworder-date');
     if (dateEl) {
@@ -4755,6 +4753,24 @@ function openAdminCreateOrderScreen() {
 
     onAdminNewOrderScreenStoreChange();
     renderAdminNewOrderScreenItemsTable();
+}
+window.initAdminCreateOrderScreen = initAdminCreateOrderScreen;
+
+function openAdminCreateOrderScreen() {
+    const tabContent = document.getElementById('tab-admin-create-order');
+    if (tabContent && !tabContent.classList.contains('active')) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        tabContent.classList.add('active');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+            if (b.getAttribute('data-tab') === 'tab-admin-create-order') {
+                b.classList.add('active');
+            } else {
+                const container = b.closest('.sidebar-menu') || b.closest('.tabs-nav');
+                if (container) b.classList.remove('active');
+            }
+        });
+    }
+    initAdminCreateOrderScreen();
 }
 window.openAdminCreateOrderScreen = openAdminCreateOrderScreen;
 
@@ -5133,7 +5149,7 @@ function switchTab(tabId) {
 
     // 3. تهيئة أو إعادة رسم جداول التبويبات عند الدخول إليها
     if (tabId === 'tab-admin-create-order') {
-        openAdminCreateOrderScreen();
+        initAdminCreateOrderScreen();
     } else if (tabId === 'tab-add-material') {
         const tbody = document.getElementById('invoice-grid-tbody');
         if (tbody && tbody.children.length === 0) {
