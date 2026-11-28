@@ -1377,6 +1377,118 @@
         </div>
     </div>
 
+    <!-- 5.1. مودال تعديل طلبية الزبون (الأدمن) -->
+    <div id="admin-edit-order-modal" class="modal">
+        <div class="modal-content" style="max-width: 780px;">
+            <div class="modal-header">
+                <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+                    <span>✏️ تعديل وتحديث طلبية الزبون</span>
+                    <span id="edit-order-seq-badge" class="tag" style="background: rgba(59, 130, 246, 0.15); color: var(--primary); font-size: 0.8rem;"></span>
+                </h3>
+                <button class="btn-icon" onclick="closeModal('admin-edit-order-modal')">✕</button>
+            </div>
+            <div class="modal-body" style="max-height: 75vh; overflow-y: auto; padding: 20px;">
+                <!-- القسم 1: بيانات أساسية -->
+                <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">الجهة المستلمة (الزبون)</label>
+                            <select id="edit-order-customer" class="form-control" style="font-size: 0.88rem; padding: 7px 10px; font-weight: 600;">
+                                <option value="catheter">شعبة القسطرة</option>
+                                <option value="transfers">شعبة المناقلات</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">تاريخ وتوقيت الطلبية</label>
+                            <input type="text" id="edit-order-date" class="form-control" style="font-size: 0.88rem; padding: 7px 10px;" readonly>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">حالة الطلبية الحالية</label>
+                            <div id="edit-order-status-badge" style="padding-top: 6px;"></div>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 10px; margin-bottom: 0;">
+                        <label class="form-label" style="font-size: 0.82rem; font-weight: 700;">الملاحظات والتوثيق</label>
+                        <input type="text" id="edit-order-notes" class="form-control" placeholder="ملاحظات الطلبية..." style="font-size: 0.85rem; padding: 7px 10px;">
+                    </div>
+                </div>
+
+                <!-- القسم 2: جدول المواد المدرجة حالياً مع إمكانية تعديل الكمية أو الحذف -->
+                <div style="margin-bottom: 18px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                            <span>📦 مواد الطلبية الحالية:</span>
+                        </span>
+                        <span id="edit-order-items-count-badge" class="tag" style="background: rgba(59, 130, 246, 0.1); color: var(--primary); font-size: 0.8rem;">
+                            0 مادة
+                        </span>
+                    </div>
+
+                    <div class="table-responsive" style="border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden;">
+                        <table class="table" style="margin-bottom: 0; font-size: 0.88rem;">
+                            <thead style="background: var(--bg-secondary);">
+                                <tr>
+                                    <th style="width: 8%; text-align: center;">#</th>
+                                    <th>اسم المادة الطبية</th>
+                                    <th style="width: 25%; text-align: center;">الكمية</th>
+                                    <th style="width: 15%; text-align: center;">إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="edit-order-items-tbody">
+                                <!-- تعبأ ديناميكياً بواسطة JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- القسم 3: إضافة مادة جديدة إلى هذه الطلبية -->
+                <div style="background: var(--bg-secondary); border: 1px dashed var(--border-color); border-radius: 8px; padding: 14px 16px;">
+                    <div style="font-size: 0.88rem; font-weight: 700; color: var(--primary); margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <span>➕ إضافة مادة جديدة إلى هذه الطلبية:</span>
+                    </div>
+                    
+                    <!-- شريط فلتر التصنيف والبحث السريع -->
+                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 10px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <select id="edit-order-cat-select" class="form-control" onchange="onEditOrderFilterChange()" style="font-size: 0.82rem; padding: 6px 10px;">
+                                <option value="all">📁 كافة التصنيفات</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <input type="text" id="edit-order-search" class="form-control" placeholder="🔍 بحث باسم المادة أو القياس..." oninput="onEditOrderFilterChange()" style="font-size: 0.82rem; padding: 6px 10px;">
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 3fr 1fr auto; gap: 10px; align-items: flex-end;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <select id="edit-order-mat-select" class="form-control" style="font-size: 0.85rem; padding: 6px 10px;">
+                                <option value="">-- اختر مادة لإضافتها --</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <input type="number" id="edit-order-qty" class="form-control" min="1" value="1" style="font-size: 0.85rem; padding: 6px 10px; text-align: center; font-weight: bold;">
+                        </div>
+                        <div>
+                            <button type="button" class="btn btn-primary" onclick="adminEditOrderAddItem()" style="padding: 6px 16px; font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+                                <span>➕ إضافة</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="edit-order-warning-hint" style="margin-top: 14px; font-size: 0.8rem; color: var(--text-secondary); background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); padding: 8px 12px; border-radius: 6px;">
+                    ℹ️ <strong>ملاحظة هامة:</strong> في حال كانت هذه الطلبية معتمدة ومصروفة مسبقاً، سيقوم النظام تلقائياً بتحديث وتسوية الأرصدة المصروفة في المخازن بدقة وفق الكميات والمواد الجديدة المعدلة.
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: space-between; gap: 10px;">
+                <button class="btn btn-secondary" onclick="closeModal('admin-edit-order-modal')">إلغاء وتراجع</button>
+                <button class="btn btn-primary" style="background-color: var(--success); border-color: var(--success); font-weight: 700; display: flex; align-items: center; gap: 6px; padding: 8px 22px;" onclick="submitAdminEditOrder()">
+                    <span>💾 حفظ وتطبيق التعديلات</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 6. مودال تحديد عدد المواد المراد إضافتها لقائمة طلبية الزبون -->
     <div id="customer-order-modal" class="modal">
         <div class="modal-content" style="max-width: 450px;">
@@ -1928,6 +2040,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
     <script src="stents_data.js?v=1.0.3"></script>
-    <script src="app.js?v=2.3.9"></script>
+    <script src="app.js?v=2.4.0"></script>
 </body>
 </html>
