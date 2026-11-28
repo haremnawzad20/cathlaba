@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>نظام جرد وإدارة مخازن مواد القسطرة</title>
-    <link rel="stylesheet" href="styles.css?v=2.1.4">
+    <link rel="stylesheet" href="styles.css?v=2.1.5">
 </head>
 <body>
 
@@ -81,6 +81,31 @@
                             </button>
                         </li>
                     </ul>
+                    <div class="sidebar-flyout">
+                        <div class="flyout-header">
+                            <span>🩺 طلب وصرف المواد</span>
+                        </div>
+                        <ul class="flyout-list">
+                            <li>
+                                <button class="flyout-item tab-btn active" data-tab="tab-cust-stock">
+                                    <span class="menu-icon">🩺</span>
+                                    <span>المواد المتوفرة</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button class="flyout-item tab-btn" data-tab="tab-cust-cart">
+                                    <span class="menu-icon">🛒</span>
+                                    <span>قائمة طلبية زبون</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button class="flyout-item tab-btn" data-tab="tab-cust-orders">
+                                    <span class="menu-icon">📋</span>
+                                    <span>طلبياتي وتتبعها</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
             </div>
 
@@ -94,7 +119,16 @@
         <div class="main-layout">
             <header class="top-bar">
                 <div class="top-bar-start">
-                    <button id="sidebar-toggle-btn" class="sidebar-toggle-btn">☰</button>
+                    <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" title="طي / توسيع القائمة الجانبية" onclick="toggleSidebarCollapse()">
+                        <span id="sidebar-toggle-icon" style="display: flex; align-items: center; justify-content: center;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="14" y2="12"></line>
+                                <line x1="3" y1="18" x2="21" y2="18"></line>
+                                <polyline points="17 9 21 12 17 15"></polyline>
+                            </svg>
+                        </span>
+                    </button>
                     <h1 class="top-bar-title">نظام إدارة مستودعات القسطرة</h1>
                 </div>
                 <div class="top-bar-actions">
@@ -2040,6 +2074,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
     <script src="stents_data.js?v=1.0.3"></script>
-    <script src="app.js?v=2.4.0"></script>
+    <script src="app.js?v=2.4.1"></script>
 </body>
 </html>
