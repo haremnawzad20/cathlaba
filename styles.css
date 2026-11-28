@@ -1224,6 +1224,221 @@ body {
     color: #ef4444;
 }
 
+/* ================= وضع القائمة الجانبية المطوية والأيقونات المصغرة (Mini Sidebar) ================= */
+.sidebar.collapsed {
+    width: 68px !important;
+    overflow: visible !important;
+}
+
+.sidebar.collapsed .brand-title,
+.sidebar.collapsed .sidebar-brand span:not(.sidebar-logo),
+.sidebar.collapsed .user-info,
+.sidebar.collapsed .menu-text,
+.sidebar.collapsed .submenu-arrow,
+.sidebar.collapsed .menu-group-title,
+.sidebar.collapsed .badge-count,
+.sidebar.collapsed .theme-btn span,
+.sidebar.collapsed .logout-btn span,
+.sidebar.collapsed .badge {
+    display: none !important;
+}
+
+.sidebar.collapsed .submenu-list,
+.sidebar.collapsed .invoices-sub-container {
+    display: none !important;
+}
+
+.sidebar.collapsed .sidebar-brand {
+    padding: 14px 0;
+    justify-content: center;
+}
+
+.sidebar.collapsed .sidebar-logo {
+    font-size: 1.85rem;
+    margin: 0 auto;
+}
+
+.sidebar.collapsed .sidebar-user {
+    padding: 10px 0;
+    justify-content: center;
+}
+
+.sidebar.collapsed .user-avatar {
+    margin: 0 auto;
+    width: 36px;
+    height: 36px;
+    font-size: 1.2rem;
+}
+
+.sidebar.collapsed .sidebar-menu {
+    padding: 16px 6px;
+    gap: 14px;
+    overflow: visible !important;
+}
+
+.sidebar.collapsed .menu-group {
+    position: relative;
+    width: 100%;
+}
+
+.sidebar.collapsed .menu-item {
+    padding: 10px 0;
+    justify-content: center;
+    border-radius: 8px;
+    position: relative;
+}
+
+.sidebar.collapsed .menu-icon {
+    font-size: 1.35rem;
+    margin: 0 auto;
+    width: auto;
+}
+
+.sidebar.collapsed .menu-item.active {
+    border-right: none !important;
+    background-color: var(--primary-glow) !important;
+    border: 1px solid var(--primary) !important;
+}
+
+.sidebar.collapsed .sidebar-footer {
+    padding: 12px 6px;
+    gap: 8px;
+}
+
+.sidebar.collapsed .theme-btn,
+.sidebar.collapsed .logout-btn {
+    padding: 8px 0;
+    font-size: 1.15rem;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+/* ================= القوائم العائمة المنبثقة عند التمرير (Hover Flyout Submenus) مثل صورة 3 ================= */
+.sidebar-flyout {
+    display: none;
+    position: absolute;
+    right: 100%; /* تنبثق لجهة اليسار في الاتجاه العربي RTL */
+    top: 0;
+    width: 245px;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45), 0 0 1px rgba(255, 255, 255, 0.1);
+    z-index: 9999;
+    overflow: hidden;
+    animation: flyoutMenuFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    pointer-events: auto;
+}
+
+/* جسر وهمي لضمان عدم انقطاع الماوس أثناء التمرير بين الأيقونة والقائمة */
+.sidebar-flyout::before {
+    content: '';
+    position: absolute;
+    right: -12px;
+    top: 0;
+    width: 12px;
+    height: 100%;
+}
+
+@keyframes flyoutMenuFadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* إظهار القائمة العائمة حصراً في وضع طي الشريط الجانبي عند تحريك مؤشر الماوس فوقها */
+.sidebar.collapsed .menu-group:hover > .sidebar-flyout,
+.sidebar.collapsed .menu-group:focus-within > .sidebar-flyout {
+    display: block !important;
+}
+
+/* ترويسة القائمة العائمة (مثل صورة 3) */
+.flyout-header {
+    background: #1e293b;
+    color: #ffffff;
+    padding: 11px 16px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid #334155;
+}
+
+[data-theme="light"] .flyout-header {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.flyout-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.flyout-item {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 10px 16px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: right;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.flyout-item:last-child {
+    border-bottom: none;
+}
+
+.flyout-item:hover {
+    background-color: var(--bg-tertiary);
+    color: var(--primary);
+    padding-right: 20px;
+}
+
+.flyout-item.active {
+    background-color: rgba(59, 130, 246, 0.12);
+    color: var(--primary);
+    font-weight: 800;
+}
+
+[data-theme="light"] .sidebar-flyout {
+    background-color: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .flyout-item {
+    color: #334155;
+    border-bottom-color: #f1f5f9;
+}
+
+[data-theme="light"] .flyout-item:hover {
+    background-color: #f8fafc;
+    color: #2563eb;
+}
+
+[data-theme="light"] .flyout-item.active {
+    background-color: #eff6ff;
+    color: #2563eb;
+}
+
 /* الجزء الرئيسي للمحتوى */
 .main-layout {
     flex: 1;
@@ -1231,6 +1446,7 @@ body {
     flex-direction: column;
     min-width: 0;
     background-color: var(--bg-primary);
+    transition: margin 0.25s ease;
 }
 
 .top-bar {
@@ -1254,12 +1470,36 @@ body {
 }
 
 .sidebar-toggle-btn {
-    background: none;
+    width: 38px;
+    height: 38px;
+    background: #1d4ed8;
+    color: #ffffff;
     border: none;
-    color: var(--text-primary);
-    font-size: 1.5rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    display: none; /* مخفي في أجهزة الكمبيوتر */
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.35);
+    flex-shrink: 0;
+}
+
+.sidebar-toggle-btn:hover {
+    background: #2563eb;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+    transform: translateY(-1px);
+}
+
+.sidebar-toggle-btn:active {
+    transform: translateY(0);
+}
+
+.sidebar-toggle-btn svg {
+    width: 20px;
+    height: 20px;
+    stroke: #ffffff;
+    stroke-width: 2.3;
 }
 
 /* توافق القائمة الجانبية مع المظهر الفاتح */
@@ -1376,7 +1616,7 @@ body {
 /* التوافق والاستجابة مع الأجهزة اللوحية والجوال */
 @media (max-width: 991px) {
     .sidebar-toggle-btn {
-        display: block;
+        display: inline-flex;
     }
     
     .sidebar {
