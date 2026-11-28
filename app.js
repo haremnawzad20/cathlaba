@@ -3073,12 +3073,16 @@ function renderAdminOrderDetails(order, sequenceNumber = 1) {
                     <span style="font-size:0.8rem; color:var(--text-secondary); display:block; margin-top:4px;">تاريخ الإنشاء / الإرسال: ${dateStr}</span>
                     ${order.notes ? `<div style="font-size:0.85rem; color:var(--accent); margin-top:6px;"><strong>ملاحظات:</strong> ${order.notes}</div>` : ''}
                 </div>
-                <div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <button class="btn btn-warning" style="padding:6px 14px; font-size:0.85rem; background-color:#f59e0b; color:#ffffff; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px; font-weight:bold; cursor:pointer;" onclick="openAdminEditOrderModal('${order.id}')">✏️ تعديل الطلبية</button>
                     ${statusBadge}
                 </div>
             </div>
             
-            <span class="form-label" style="margin-bottom: 10px; display:block;">المواد والكميات المطلوبة من الزبون:</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                <span class="form-label" style="margin-bottom: 0; display:block;">المواد والكميات المطلوبة من الزبون:</span>
+                <button class="btn btn-secondary" style="font-size:0.8rem; padding:3px 10px; color:var(--primary); border:1px solid var(--border-color); cursor:pointer;" onclick="openAdminEditOrderModal('${order.id}')">✏️ تعديل المواد أو الأعداد</button>
+            </div>
             <div class="table-responsive" style="margin-bottom: 25px;">
                 <table class="table">
                     <thead>
@@ -3132,7 +3136,8 @@ function renderAdminOrderDetails(order, sequenceNumber = 1) {
                 <div>
                     <button class="btn btn-secondary" style="padding:8px 16px; font-size:0.85rem; background-color:var(--danger-bg); color:#fca5a5; border-color:rgba(239, 68, 68, 0.2);" onclick="deleteEntireOrderAdmin('${order.id}')">🗑️ حذف وإزالة القائمة</button>
                 </div>
-                <div style="display:flex; gap:12px; align-items:center;">
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <button class="btn btn-warning" style="padding:8px 18px; font-size:0.85rem; background-color:#f59e0b; color:#ffffff; border:none; display:inline-flex; align-items:center; gap:6px; font-weight:bold; cursor:pointer;" onclick="openAdminEditOrderModal('${order.id}')">✏️ تعديل الطلبية</button>
                     <button class="btn btn-secondary" style="padding:8px 16px; font-size:0.85rem;" onclick="generateCustomerOrderPDFById('${order.id}')">🖨️ طباعة الطلب (PDF)</button>
                     ${order.status === 'pending' ? `
                         <button class="btn btn-secondary" style="padding:8px 16px; font-size:0.85rem;" onclick="triggerRejectOrder('${order.id}')">✗ رفض الطلب</button>
@@ -3203,6 +3208,386 @@ function deleteEntireOrderAdmin(orderId) {
         renderAdminDashboard();
     }
 }
+
+// ================= دوال تعديل وإدارة طلبيات الزبائن (حساب الأدمن) =================
+let currentEditingOrderId = null;
+let editOrderItems = [];
+
+function openAdminEditOrderModal(orderId) {
+    const order = state.orders.find(o => o.id === orderId);
+    if (!order) {
+        showToast('لم يتم العثور على الطلبية', 'danger');
+        return;
+    }
+    currentEditingOrderId = orderId;
+    // استنساخ عميق للمواد
+    editOrderItems = JSON.parse(JSON.stringify(order.items || []));
+
+    // تعبئة قائمة الزبائن
+    const custSelect = document.getElementById('edit-order-customer');
+    if (custSelect) {
+        custSelect.innerHTML = `
+            <option value="catheter">شعبة القسطرة</option>
+            <option value="transfers">شعبة المناقلات</option>
+        `;
+        if (state.users) {
+            Object.values(state.users)
+                .filter(u => u.role === 'customer' && u.username !== 'catheter' && u.username !== 'transfers')
+                .forEach(u => {
+                    custSelect.innerHTML += `<option value="${u.username}">${u.name}</option>`;
+                });
+        }
+        custSelect.value = order.customerId || 'catheter';
+    }
+
+    // التاريخ
+    const dateEl = document.getElementById('edit-order-date');
+    if (dateEl) {
+        dateEl.value = order.date ? new Date(order.date).toLocaleString('ar-EG') : '';
+    }
+
+    // الملاحظات
+    const notesEl = document.getElementById('edit-order-notes');
+    if (notesEl) {
+        notesEl.value = order.notes || '';
+    }
+
+    // رقم التسلسل وشارة الحالة
+    const allOrders = state.orders;
+    const seq = allOrders.length - allOrders.findIndex(o => o.id === orderId);
+    const seqBadge = document.getElementById('edit-order-seq-badge');
+    if (seqBadge) seqBadge.innerText = `طلب رقم ${seq}`;
+
+    const statusBadge = document.getElementById('edit-order-status-badge');
+    if (statusBadge) {
+        if (order.status === 'approved') {
+            statusBadge.innerHTML = `<span class="tag tag-approved" style="font-size:0.8rem; padding:3px 8px;">✓ تم الصرف والتجهيز</span>`;
+        } else if (order.status === 'pending') {
+            statusBadge.innerHTML = `<span class="tag tag-pending" style="font-size:0.8rem; padding:3px 8px;">⏳ قيد الانتظار</span>`;
+        } else {
+            statusBadge.innerHTML = `<span class="tag tag-rejected" style="font-size:0.8rem; padding:3px 8px;">✗ مرفوض</span>`;
+        }
+    }
+
+    // ملء التصنيفات
+    const catSelect = document.getElementById('edit-order-cat-select');
+    if (catSelect) {
+        catSelect.innerHTML = `<option value="all">📁 كافة التصنيفات</option>`;
+        const categories = Array.from(new Set([
+            ...(state.categories || DEFAULT_CATEGORIES),
+            ...((state.materials || []).map(m => m.category).filter(Boolean))
+        ]));
+        categories.forEach(cat => {
+            catSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+        });
+        catSelect.value = 'all';
+    }
+
+    const searchInput = document.getElementById('edit-order-search');
+    if (searchInput) searchInput.value = '';
+
+    renderEditOrderItemsTable();
+    onEditOrderFilterChange();
+    openModal('admin-edit-order-modal');
+}
+window.openAdminEditOrderModal = openAdminEditOrderModal;
+
+function renderEditOrderItemsTable() {
+    const tbody = document.getElementById('edit-order-items-tbody');
+    const badge = document.getElementById('edit-order-items-count-badge');
+    if (!tbody) return;
+
+    if (badge) {
+        const totalQty = editOrderItems.reduce((s, i) => s + (parseInt(i.quantity) || 0), 0);
+        badge.innerText = `${editOrderItems.length} مواد (${totalQty} قطعة)`;
+    }
+
+    if (editOrderItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:var(--text-secondary);">لا توجد مواد في الطلبية حالياً. يرجى إضافة مادة أدناه.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = editOrderItems.map((item, idx) => `
+        <tr>
+            <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
+            <td style="font-weight: 700; color: var(--text-primary);">${item.name}</td>
+            <td style="text-align: center;">
+                <div style="display:inline-flex; align-items:center; gap:4px;">
+                    <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, -1)">-</button>
+                    <input type="number" min="1" value="${item.quantity}" class="form-control" style="width:65px; padding:4px 6px; text-align:center; font-weight:bold; font-size:0.9rem;" onchange="updateEditOrderItemQty(${idx}, this.value)">
+                    <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, 1)">+</button>
+                </div>
+            </td>
+            <td style="text-align: center;">
+                <button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:0.75rem; background:var(--danger-bg); color:#fca5a5; border:1px solid rgba(239, 68, 68, 0.2);" onclick="removeEditOrderItem(${idx})">🗑️ إزالة</button>
+            </td>
+        </tr>
+    `).join('');
+}
+window.renderEditOrderItemsTable = renderEditOrderItemsTable;
+
+function updateEditOrderItemQty(idx, val) {
+    const qty = parseInt(val);
+    if (isNaN(qty) || qty <= 0) {
+        showToast('يرجى إدخال كمية صحيحة أكبر من الصفر', 'warning');
+        renderEditOrderItemsTable();
+        return;
+    }
+    if (editOrderItems[idx]) {
+        editOrderItems[idx].quantity = qty;
+        renderEditOrderItemsTable();
+    }
+}
+window.updateEditOrderItemQty = updateEditOrderItemQty;
+
+function changeEditOrderItemQty(idx, delta) {
+    if (editOrderItems[idx]) {
+        const cur = parseInt(editOrderItems[idx].quantity) || 1;
+        const next = cur + delta;
+        if (next >= 1) {
+            editOrderItems[idx].quantity = next;
+            renderEditOrderItemsTable();
+        }
+    }
+}
+window.changeEditOrderItemQty = changeEditOrderItemQty;
+
+function removeEditOrderItem(idx) {
+    if (editOrderItems[idx]) {
+        editOrderItems.splice(idx, 1);
+        renderEditOrderItemsTable();
+    }
+}
+window.removeEditOrderItem = removeEditOrderItem;
+
+function onEditOrderFilterChange() {
+    const catSelect = document.getElementById('edit-order-cat-select');
+    const selectedCat = catSelect ? catSelect.value : 'all';
+    const searchInput = document.getElementById('edit-order-search');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    const matSelect = document.getElementById('edit-order-mat-select');
+    if (!matSelect) return;
+
+    let availableMaterials = (state.materials || []).filter(m => m.quantity > 0);
+    if (selectedCat !== 'all') {
+        availableMaterials = availableMaterials.filter(m => (m.category || 'أخرى').trim().toLowerCase() === selectedCat.trim().toLowerCase());
+    }
+    if (query) {
+        const words = query.split(/\s+/).filter(Boolean);
+        availableMaterials = availableMaterials.filter(m => {
+            const mName = (m.name || '').toLowerCase();
+            const mBatch = (m.batchNumber || '').toLowerCase();
+            return words.every(w => mName.includes(w) || mBatch.includes(w));
+        });
+    }
+
+    const uniqueNames = [...new Set(availableMaterials.map(m => m.name))].sort();
+
+    matSelect.innerHTML = `<option value="">-- اختر مادة لإضافتها (${uniqueNames.length} متوفرة) --</option>`;
+    uniqueNames.forEach(name => {
+        const totalQty = availableMaterials.filter(m => m.name === name).reduce((s, m) => s + m.quantity, 0);
+        matSelect.innerHTML += `<option value="${encodeURIComponent(name)}">${name} (متوفر: ${totalQty})</option>`;
+    });
+
+    if (uniqueNames.length === 1 && query) {
+        matSelect.value = encodeURIComponent(uniqueNames[0]);
+    }
+}
+window.onEditOrderFilterChange = onEditOrderFilterChange;
+
+function adminEditOrderAddItem() {
+    const matSelect = document.getElementById('edit-order-mat-select');
+    const qtyInput = document.getElementById('edit-order-qty');
+    if (!matSelect || !qtyInput) return;
+
+    const rawName = matSelect.value ? decodeURIComponent(matSelect.value) : '';
+    const qty = parseInt(qtyInput.value) || 1;
+
+    if (!rawName) {
+        showToast('يرجى اختيار مادة لإضافتها', 'warning');
+        return;
+    }
+    if (qty <= 0) {
+        showToast('يرجى إدخال كمية صحيحة أكبر من الصفر', 'warning');
+        return;
+    }
+
+    const existing = editOrderItems.find(i => i.name.toLowerCase() === rawName.toLowerCase());
+    if (existing) {
+        existing.quantity += qty;
+        showToast(`تمت زيادة كمية "${rawName}" في الطلبية إلى ${existing.quantity}`, 'info');
+    } else {
+        const refMat = (state.materials || []).find(m => m.name.toLowerCase() === rawName.toLowerCase());
+        editOrderItems.push({
+            id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+            name: rawName,
+            quantity: qty,
+            category: refMat ? refMat.category : 'STENT'
+        });
+        showToast(`تمت إضافة "${rawName}" إلى الطلبية`, 'success');
+    }
+
+    qtyInput.value = 1;
+    renderEditOrderItemsTable();
+}
+window.adminEditOrderAddItem = adminEditOrderAddItem;
+
+function submitAdminEditOrder() {
+    const order = state.orders.find(o => o.id === currentEditingOrderId);
+    if (!order) {
+        showToast('لم يتم العثور على الطلبية', 'danger');
+        return;
+    }
+
+    if (editOrderItems.length === 0) {
+        showToast('لا يمكن حفظ طلبية فارغة. يرجى إضافة مادة واحدة على الأقل أو حذف الطلبية بالكامل', 'warning');
+        return;
+    }
+
+    const custSelect = document.getElementById('edit-order-customer');
+    const newCustUsername = custSelect ? custSelect.value : order.customerId;
+    let newCustDisplayName = 'شعبة القسطرة';
+    if (newCustUsername === 'transfers') {
+        newCustDisplayName = 'المناقلات';
+    } else if (state.users && state.users[newCustUsername]) {
+        newCustDisplayName = state.users[newCustUsername].name;
+    }
+
+    const notesInput = document.getElementById('edit-order-notes');
+    const newNotes = notesInput ? notesInput.value.trim() : order.notes;
+
+    // حالة الطلب غير المصروف
+    if (order.status === 'pending' || order.status === 'rejected') {
+        order.customerId = newCustUsername;
+        order.customerName = newCustDisplayName;
+        order.notes = newNotes;
+        order.items = editOrderItems.map(i => ({
+            id: i.id || ('item-' + Date.now()),
+            name: i.name,
+            quantity: parseInt(i.quantity) || 1,
+            category: i.category || 'STENT'
+        }));
+        state.save();
+        closeModal('admin-edit-order-modal');
+        showToast('تم تحديث وحفظ بيانات ومواد الطلبية بنجاح', 'success');
+        renderAdminDashboard();
+        if (typeof renderAdminOrdersTable === 'function') renderAdminOrdersTable();
+        return;
+    }
+
+    // حالة الطلب المعتمَد (Approved)
+    if (order.status === 'approved') {
+        const materialsBackup = JSON.parse(JSON.stringify(state.materials));
+        const dispatchedBackup = JSON.parse(JSON.stringify(order.dispatchedItems || []));
+
+        // 1. إعادة المواد المصروفة سابقاً لهذه الطلبية إلى المخزن
+        if (order.dispatchedItems && order.dispatchedItems.length > 0) {
+            order.dispatchedItems.forEach(d => {
+                let m = state.materials.find(mat => 
+                    mat.name === d.materialName && 
+                    mat.batchNumber === d.batchNumber && 
+                    mat.store === d.store
+                );
+                if (m) {
+                    m.quantity += d.quantity;
+                } else {
+                    const ref = materialsBackup.find(mat => mat.name === d.materialName) || {};
+                    state.materials.push({
+                        id: 'mat-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+                        name: d.materialName,
+                        batchNumber: d.batchNumber,
+                        expiryDate: d.expiryDate || new Date(Date.now() + 365*24*60*60*1000).toISOString().split('T')[0],
+                        quantity: d.quantity,
+                        company: ref.company || 'غير محددة',
+                        store: d.store,
+                        category: ref.category || 'STENT',
+                        sourceType: ref.sourceType || 'عامة',
+                        price: ref.price || 0
+                    });
+                }
+            });
+        }
+
+        // 2. التحقق من كفاية الأرصدة للمواد والكميات الجديدة بعد إعادة الصرف
+        for (let item of editOrderItems) {
+            const reqQty = parseInt(item.quantity) || 1;
+            const availableTotal = state.materials
+                .filter(m => m.name.toLowerCase() === item.name.toLowerCase())
+                .reduce((s, m) => s + m.quantity, 0);
+
+            if (availableTotal < reqQty) {
+                // استعادة النسخة الاحتياطية وإلغاء التعديل
+                state.materials = materialsBackup;
+                order.dispatchedItems = dispatchedBackup;
+                showToast(`تعذر حفظ التعديل: الكمية المطلوبة لمادة "${item.name}" (${reqQty}) تتجاوز الرصيد المتوفر في المخزن (${availableTotal})`, 'danger');
+                return;
+            }
+        }
+
+        // 3. خصم المواد الجديدة وفق قواعد الصرف FEFO
+        const newDispatchedItems = [];
+        for (let item of editOrderItems) {
+            let remaining = parseInt(item.quantity) || 1;
+            
+            let matchingBatches = state.materials
+                .filter(m => m.name.toLowerCase() === item.name.toLowerCase() && m.quantity > 0)
+                .sort((a, b) => {
+                    const dateDiff = new Date(a.expiryDate) - new Date(b.expiryDate);
+                    if (dateDiff !== 0) return dateDiff;
+                    if (a.store === 'store2' && b.store !== 'store2') return -1;
+                    if (b.store === 'store2' && a.store !== 'store2') return 1;
+                    return 0;
+                });
+
+            for (let batch of matchingBatches) {
+                if (remaining <= 0) break;
+                const deduct = Math.min(batch.quantity, remaining);
+                batch.quantity -= deduct;
+                remaining -= deduct;
+                newDispatchedItems.push({
+                    materialName: batch.name,
+                    batchNumber: batch.batchNumber,
+                    expiryDate: batch.expiryDate,
+                    store: batch.store,
+                    quantity: deduct
+                });
+            }
+        }
+
+        // مسح المواد التي رصيدها صفر
+        state.cleanUpZeroQuantityMaterials();
+
+        // تحديث الطلبية
+        order.customerId = newCustUsername;
+        order.customerName = newCustDisplayName;
+        order.notes = newNotes;
+        order.items = editOrderItems.map(i => ({
+            id: i.id || ('item-' + Date.now()),
+            name: i.name,
+            quantity: parseInt(i.quantity) || 1,
+            category: i.category || 'STENT'
+        }));
+        order.dispatchedItems = newDispatchedItems;
+
+        // تسجيل حركة بالسجل
+        state.transactions.unshift({
+            id: 'tx-' + Date.now() + '-edit-order',
+            type: 'transfer',
+            fromStore: 'تعديل طلبية معتمدة: ' + newCustDisplayName,
+            toDest: newCustDisplayName,
+            materialName: 'تعديل أصناف وكميات الطلبية',
+            quantity: editOrderItems.reduce((s, i) => s + (parseInt(i.quantity) || 0), 0),
+            date: new Date().toISOString().split('T')[0]
+        });
+
+        state.save();
+        closeModal('admin-edit-order-modal');
+        showToast('تم تعديل الطلبية بنجاح وتحديث أرصدة المخازن بدقة', 'success');
+        renderAdminDashboard();
+        if (typeof renderAdminOrdersTable === 'function') renderAdminOrdersTable();
+    }
+}
+window.submitAdminEditOrder = submitAdminEditOrder;
 
 // طلبات الزبون الخاصة به (لوحة الزبون) مرتبة تسلسلياً وتفاعلياً
 let selectedCustomerOrderId = null;
@@ -7978,6 +8363,14 @@ window.renderAdminNewOrderScreenItemsTable = renderAdminNewOrderScreenItemsTable
 window.adminNewOrderScreenRemoveItem = adminNewOrderScreenRemoveItem;
 window.resetAdminNewOrderScreen = resetAdminNewOrderScreen;
 window.submitAdminCreateOrderScreenForm = submitAdminCreateOrderScreenForm;
+window.openAdminEditOrderModal = openAdminEditOrderModal;
+window.renderEditOrderItemsTable = renderEditOrderItemsTable;
+window.updateEditOrderItemQty = updateEditOrderItemQty;
+window.changeEditOrderItemQty = changeEditOrderItemQty;
+window.removeEditOrderItem = removeEditOrderItem;
+window.onEditOrderFilterChange = onEditOrderFilterChange;
+window.adminEditOrderAddItem = adminEditOrderAddItem;
+window.submitAdminEditOrder = submitAdminEditOrder;
 window.switchToOrdersTab = switchToOrdersTab;
 
 // دالة لتطبيق الفرز وتحديث الجداول
