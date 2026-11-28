@@ -442,10 +442,37 @@
 
                                 <!-- إضافة مادة إلى قائمة الطلبية -->
                                 <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px 20px; margin-bottom: 20px;">
-                                    <h4 style="font-size: 0.95rem; margin: 0 0 12px 0; color: var(--primary); display: flex; align-items: center; gap: 6px;">
-                                        <span>➕ إضافة مادة إلى القائمة</span>
-                                    </h4>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+                                        <h4 style="font-size: 0.95rem; margin: 0; color: var(--primary); display: flex; align-items: center; gap: 6px;">
+                                            <span>➕ إضافة مادة إلى قائمة الطلبية</span>
+                                        </h4>
+                                        <span id="screen-neworder-filter-count-badge" class="tag" style="font-size: 0.8rem; padding: 4px 10px; background: rgba(59, 130, 246, 0.1); color: var(--primary); border: 1px solid rgba(59, 130, 246, 0.25);">
+                                            المواد المتاحة: 83 مادة
+                                        </span>
+                                    </div>
+
+                                    <!-- شريط التصفية والبحث: تصنيف المادة + بحث سريع بالاسم -->
+                                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-bottom: 14px; background: var(--bg-secondary); padding: 12px 14px; border-radius: 6px; border: 1px dashed var(--border-color); align-items: flex-end;">
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
+                                                <span>📁</span> <span>تصفية حسب التصنيف:</span>
+                                            </label>
+                                            <select class="form-control" id="screen-neworder-cat-select" onchange="onAdminNewOrderScreenFilterChange()" style="font-size: 0.88rem; padding: 8px 12px; cursor: pointer; border-color: var(--primary); font-weight: 600;">
+                                                <option value="all">📁 كافة التصنيفات</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
+                                                <span>🔍</span> <span>بحث سريع باسم المادة أو القياس:</span>
+                                            </label>
+                                            <div style="position: relative;">
+                                                <input type="text" class="form-control" id="screen-neworder-search" placeholder="اكتب اسم المادة أو الحجم (مثال: 2.25 أو whisper أو JL4)..." oninput="onAdminNewOrderScreenFilterChange()" style="font-size: 0.88rem; padding: 8px 32px 8px 12px;">
+                                                <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.95rem; color: var(--text-secondary); pointer-events: none;">🔍</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                     
+                                    <!-- حقول الاختيار والكمية والإضافة -->
                                     <div style="display: grid; grid-template-columns: 3fr 2fr 1fr auto; gap: 12px; align-items: flex-end;">
                                         <div class="form-group" style="margin-bottom: 0;">
                                             <label class="form-label" style="font-size: 0.82rem;">المادة الطبية المطلوبة</label>
@@ -1910,6 +1937,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
     <script src="stents_data.js?v=1.0.3"></script>
-    <script src="app.js?v=2.3.7"></script>
+    <script src="app.js?v=2.3.9"></script>
 </body>
 </html>
