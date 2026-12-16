@@ -3307,6 +3307,68 @@ function deleteEntireOrderAdmin(orderId) {
 let currentEditingOrderId = null;
 let editOrderItems = [];
 
+function getEditOrderVirtualMaterials(order) {
+    const virtual = (state.materials || []).map(m => ({ ...m }));
+    if (order && order.status === 'approved' && Array.isArray(order.dispatchedItems) && order.dispatchedItems.length > 0) {
+        order.dispatchedItems.forEach(d => {
+            let m = virtual.find(mat =>
+                (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase() &&
+                String(mat.batchNumber) === String(d.batchNumber) &&
+                mat.store === d.store &&
+                (!d.expiryDate || mat.expiryDate === d.expiryDate)
+            );
+            if (!m) {
+                m = virtual.find(mat =>
+                    (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase() &&
+                    String(mat.batchNumber) === String(d.batchNumber) &&
+                    mat.store === d.store
+                );
+            }
+            if (m) {
+                m.quantity = (parseInt(m.quantity) || 0) + (parseInt(d.quantity) || 0);
+            } else {
+                const ref = (state.materials || []).find(mat => (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase()) || {};
+                virtual.push({
+                    id: 'vmat-' + Math.random().toString(36).substr(2, 6),
+                    name: d.materialName,
+                    batchNumber: d.batchNumber,
+                    expiryDate: d.expiryDate || '',
+                    quantity: parseInt(d.quantity) || 0,
+                    company: ref.company || 'غير محددة',
+                    store: d.store || 'store2',
+                    category: ref.category || 'STENT',
+                    sourceType: ref.sourceType || 'عامة',
+                    price: ref.price || 0
+                });
+            }
+        });
+    }
+    return virtual;
+}
+
+function encodeEditBatchOption(batchNumber, expiryDate, store) {
+    return encodeURIComponent(JSON.stringify({
+        batchNumber: String(batchNumber ?? ''),
+        expiryDate: expiryDate || '',
+        store: store || 'store2'
+    }));
+}
+
+function decodeEditBatchOption(val) {
+    if (!val || val === 'auto') return null;
+    try {
+        return JSON.parse(decodeURIComponent(val));
+    } catch (e) {
+        return null;
+    }
+}
+
+function getStoreDisplayLabel(store) {
+    if (store === 'store1') return 'مخزن 1';
+    if (store === 'store2') return 'مخزن 2';
+    return 'كافة المخازن (تلقائي)';
+}
+
 function openAdminEditOrderModal(orderId) {
     const order = state.orders.find(o => o.id === orderId);
     if (!order) {
@@ -3314,8 +3376,66 @@ function openAdminEditOrderModal(orderId) {
         return;
     }
     currentEditingOrderId = orderId;
-    // استنساخ عميق للمواد
-    editOrderItems = JSON.parse(JSON.stringify(order.items || []));
+    editOrderItems = [];
+
+    let defaultStore = order.preferredStore || 'store2';
+
+    if (order.status === 'approved' && Array.isArray(order.dispatchedItems) && order.dispatchedItems.length > 0) {
+        // تحميل البنود مع تفاصيل الوجبة وتاريخ الصلاحية والمخزن الفعلي المصروف منه
+        const storesSet = new Set();
+        order.dispatchedItems.forEach(d => {
+            const dStore = d.store || 'store2';
+            storesSet.add(dStore);
+            const existing = editOrderItems.find(it =>
+                it.batchMode === 'specific' &&
+                it.name.toLowerCase() === (d.materialName || '').toLowerCase() &&
+                String(it.batchNumber) === String(d.batchNumber) &&
+                (it.expiryDate || '') === (d.expiryDate || '') &&
+                it.store === dStore
+            );
+            if (existing) {
+                existing.quantity += (parseInt(d.quantity) || 0);
+            } else {
+                const refMat = (state.materials || []).find(m => (m.name || '').toLowerCase() === (d.materialName || '').toLowerCase());
+                const origItem = (order.items || []).find(i => (i.name || '').toLowerCase() === (d.materialName || '').toLowerCase());
+                editOrderItems.push({
+                    id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                    name: d.materialName,
+                    quantity: parseInt(d.quantity) || 1,
+                    category: (origItem && origItem.category) || (refMat && refMat.category) || 'STENT',
+                    store: dStore,
+                    storeLabel: getStoreDisplayLabel(dStore),
+                    batchMode: 'specific',
+                    batchNumber: String(d.batchNumber ?? ''),
+                    expiryDate: d.expiryDate || '',
+                    batchLabel: `وجبة: ${d.batchNumber} (نفاذ: ${d.expiryDate || '—'})`
+                });
+            }
+        });
+        if (storesSet.size === 1) {
+            defaultStore = [...storesSet][0];
+        } else if (storesSet.size > 1) {
+            defaultStore = 'all';
+        }
+    } else {
+        // طلبية قيد الانتظار أو بدون تفاصيل وجبات مصروفة
+        editOrderItems = (order.items || []).map(i => {
+            const itemStore = i.store || 'store2';
+            const isSpecific = i.batchMode === 'specific' && i.batchNumber !== undefined && i.batchNumber !== null;
+            return {
+                id: i.id || ('item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4)),
+                name: i.name,
+                quantity: parseInt(i.quantity) || 1,
+                category: i.category || 'STENT',
+                store: itemStore,
+                storeLabel: i.storeLabel || getStoreDisplayLabel(itemStore),
+                batchMode: isSpecific ? 'specific' : 'auto',
+                batchNumber: isSpecific ? String(i.batchNumber) : null,
+                expiryDate: isSpecific ? (i.expiryDate || '') : null,
+                batchLabel: isSpecific ? `وجبة: ${i.batchNumber} (نفاذ: ${i.expiryDate || '—'})` : '⚡ تلقائي (أقرب نفاذ FEFO)'
+            };
+        });
+    }
 
     // تعبئة قائمة الزبائن
     const custSelect = document.getElementById('edit-order-customer');
@@ -3332,6 +3452,12 @@ function openAdminEditOrderModal(orderId) {
                 });
         }
         custSelect.value = order.customerId || 'catheter';
+    }
+
+    // تحديد المخزن المعتمد
+    const storeSelect = document.getElementById('edit-order-store');
+    if (storeSelect) {
+        storeSelect.value = defaultStore;
     }
 
     // التاريخ
@@ -3364,12 +3490,13 @@ function openAdminEditOrderModal(orderId) {
     }
 
     // ملء التصنيفات
+    const virtualMats = getEditOrderVirtualMaterials(order);
     const catSelect = document.getElementById('edit-order-cat-select');
     if (catSelect) {
         catSelect.innerHTML = `<option value="all">📁 كافة التصنيفات</option>`;
         const categories = Array.from(new Set([
             ...(state.categories || DEFAULT_CATEGORIES),
-            ...((state.materials || []).map(m => m.category).filter(Boolean))
+            ...virtualMats.map(m => m.category).filter(Boolean)
         ]));
         categories.forEach(cat => {
             catSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
@@ -3397,28 +3524,105 @@ function renderEditOrderItemsTable() {
     }
 
     if (editOrderItems.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:var(--text-secondary);">لا توجد مواد في الطلبية حالياً. يرجى إضافة مادة أدناه.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:15px; color:var(--text-secondary);">لا توجد مواد في الطلبية حالياً. يرجى إضافة مادة أدناه.</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = editOrderItems.map((item, idx) => `
-        <tr>
-            <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
-            <td style="font-weight: 700; color: var(--text-primary);">${item.name}</td>
-            <td style="text-align: center;">
-                <div style="display:inline-flex; align-items:center; gap:4px;">
-                    <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, -1)">-</button>
-                    <input type="number" min="1" value="${item.quantity}" class="form-control" style="width:65px; padding:4px 6px; text-align:center; font-weight:bold; font-size:0.9rem;" onchange="updateEditOrderItemQty(${idx}, this.value)">
-                    <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, 1)">+</button>
-                </div>
-            </td>
-            <td style="text-align: center;">
-                <button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:0.75rem; background:var(--danger-bg); color:#fca5a5; border:1px solid rgba(239, 68, 68, 0.2);" onclick="removeEditOrderItem(${idx})">🗑️ إزالة</button>
-            </td>
-        </tr>
-    `).join('');
+    const order = state.orders.find(o => o.id === currentEditingOrderId);
+    const virtualMats = getEditOrderVirtualMaterials(order);
+
+    tbody.innerHTML = editOrderItems.map((item, idx) => {
+        const matchingBatches = virtualMats
+            .filter(m => (m.name || '').toLowerCase() === (item.name || '').toLowerCase() && m.quantity > 0)
+            .sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+
+        let matchedExistingInOptions = false;
+        let batchOptionsHtml = `<option value="auto" ${item.batchMode !== 'specific' ? 'selected' : ''}>⚡ تلقائي (أقرب نفاذ FEFO)</option>`;
+
+        matchingBatches.forEach(b => {
+            const sLabel = b.store === 'store1' ? 'مخزن 1' : 'مخزن 2';
+            const optVal = encodeEditBatchOption(b.batchNumber, b.expiryDate, b.store);
+            const isSelected = item.batchMode === 'specific' &&
+                String(item.batchNumber) === String(b.batchNumber) &&
+                item.store === b.store &&
+                (!item.expiryDate || item.expiryDate === b.expiryDate);
+            if (isSelected) matchedExistingInOptions = true;
+            batchOptionsHtml += `<option value="${optVal}" ${isSelected ? 'selected' : ''}>وجبة: ${b.batchNumber} | نفاذ: ${b.expiryDate || '—'} | متوفر: ${b.quantity} (${sLabel})</option>`;
+        });
+
+        if (item.batchMode === 'specific' && !matchedExistingInOptions) {
+            const sLabel = item.store === 'store1' ? 'مخزن 1' : 'مخزن 2';
+            const optVal = encodeEditBatchOption(item.batchNumber, item.expiryDate, item.store);
+            batchOptionsHtml += `<option value="${optVal}" selected>وجبة: ${item.batchNumber} | نفاذ: ${item.expiryDate || '—'} (${sLabel})</option>`;
+        }
+
+        const storeCellHtml = item.batchMode === 'specific'
+            ? `<span class="tag" style="font-size:0.75rem; white-space:nowrap;">${item.store === 'store1' ? '🏦 مخزن 1' : '🏬 مخزن 2'}</span>`
+            : `<select class="form-control" style="font-size:0.76rem; padding:4px 6px;" onchange="changeEditOrderItemStore(${idx}, this.value)">
+                    <option value="store2" ${item.store === 'store2' ? 'selected' : ''}>🏬 مخزن 2</option>
+                    <option value="store1" ${item.store === 'store1' ? 'selected' : ''}>🏦 مخزن 1</option>
+                    <option value="all" ${item.store === 'all' ? 'selected' : ''}>🌐 الكل</option>
+               </select>`;
+
+        return `
+            <tr>
+                <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
+                <td style="font-weight: 700; color: var(--text-primary);">${item.name}</td>
+                <td style="text-align: center;">
+                    <select class="form-control" style="font-size:0.78rem; padding:4px 6px; min-width:200px;" onchange="changeEditOrderItemBatch(${idx}, this.value)">
+                        ${batchOptionsHtml}
+                    </select>
+                </td>
+                <td style="text-align: center;">${storeCellHtml}</td>
+                <td style="text-align: center;">
+                    <div style="display:inline-flex; align-items:center; gap:4px;">
+                        <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, -1)">-</button>
+                        <input type="number" min="1" value="${item.quantity}" class="form-control" style="width:58px; padding:4px 6px; text-align:center; font-weight:bold; font-size:0.88rem;" onchange="updateEditOrderItemQty(${idx}, this.value)">
+                        <button type="button" class="btn btn-secondary" style="padding:2px 8px; font-size:0.8rem; line-height:1;" onclick="changeEditOrderItemQty(${idx}, 1)">+</button>
+                    </div>
+                </td>
+                <td style="text-align: center;">
+                    <button type="button" class="btn btn-secondary" style="padding:4px 8px; font-size:0.75rem; background:var(--danger-bg); color:#fca5a5; border:1px solid rgba(239, 68, 68, 0.2);" onclick="removeEditOrderItem(${idx})">🗑️ إزالة</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 window.renderEditOrderItemsTable = renderEditOrderItemsTable;
+
+function changeEditOrderItemBatch(idx, val) {
+    const item = editOrderItems[idx];
+    if (!item) return;
+    const parsed = decodeEditBatchOption(val);
+    if (!parsed) {
+        const storeEl = document.getElementById('edit-order-store');
+        const fallbackStore = item.store || (storeEl ? storeEl.value : 'store2');
+        item.batchMode = 'auto';
+        item.batchNumber = null;
+        item.expiryDate = null;
+        item.store = fallbackStore;
+        item.storeLabel = getStoreDisplayLabel(fallbackStore);
+        item.batchLabel = '⚡ تلقائي (أقرب نفاذ FEFO)';
+    } else {
+        item.batchMode = 'specific';
+        item.batchNumber = parsed.batchNumber;
+        item.expiryDate = parsed.expiryDate;
+        item.store = parsed.store;
+        item.storeLabel = getStoreDisplayLabel(parsed.store);
+        item.batchLabel = `وجبة: ${parsed.batchNumber} (نفاذ: ${parsed.expiryDate || '—'})`;
+    }
+    renderEditOrderItemsTable();
+}
+window.changeEditOrderItemBatch = changeEditOrderItemBatch;
+
+function changeEditOrderItemStore(idx, storeVal) {
+    const item = editOrderItems[idx];
+    if (!item) return;
+    item.store = storeVal || 'store2';
+    item.storeLabel = getStoreDisplayLabel(item.store);
+    renderEditOrderItemsTable();
+}
+window.changeEditOrderItemStore = changeEditOrderItemStore;
 
 function updateEditOrderItemQty(idx, val) {
     const qty = parseInt(val);
@@ -3450,19 +3654,32 @@ function removeEditOrderItem(idx) {
     if (editOrderItems[idx]) {
         editOrderItems.splice(idx, 1);
         renderEditOrderItemsTable();
+        onEditOrderMatChange();
     }
 }
 window.removeEditOrderItem = removeEditOrderItem;
 
+function onEditOrderStoreChange() {
+    onEditOrderFilterChange();
+}
+window.onEditOrderStoreChange = onEditOrderStoreChange;
+
 function onEditOrderFilterChange() {
+    const order = state.orders.find(o => o.id === currentEditingOrderId);
+    const storeEl = document.getElementById('edit-order-store');
+    const store = storeEl ? storeEl.value : 'store2';
     const catSelect = document.getElementById('edit-order-cat-select');
     const selectedCat = catSelect ? catSelect.value : 'all';
     const searchInput = document.getElementById('edit-order-search');
     const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
     const matSelect = document.getElementById('edit-order-mat-select');
+    const countBadge = document.getElementById('edit-order-filter-count-badge');
     if (!matSelect) return;
 
-    let availableMaterials = (state.materials || []).filter(m => m.quantity > 0);
+    let availableMaterials = getEditOrderVirtualMaterials(order).filter(m => m.quantity > 0);
+    if (store !== 'all') {
+        availableMaterials = availableMaterials.filter(m => m.store === store);
+    }
     if (selectedCat !== 'all') {
         availableMaterials = availableMaterials.filter(m => (m.category || 'أخرى').trim().toLowerCase() === selectedCat.trim().toLowerCase());
     }
@@ -3477,6 +3694,10 @@ function onEditOrderFilterChange() {
 
     const uniqueNames = [...new Set(availableMaterials.map(m => m.name))].sort();
 
+    if (countBadge) {
+        countBadge.innerText = `المواد المتاحة: ${uniqueNames.length} مادة`;
+    }
+
     matSelect.innerHTML = `<option value="">-- اختر مادة لإضافتها (${uniqueNames.length} متوفرة) --</option>`;
     uniqueNames.forEach(name => {
         const totalQty = availableMaterials.filter(m => m.name === name).reduce((s, m) => s + m.quantity, 0);
@@ -3486,43 +3707,171 @@ function onEditOrderFilterChange() {
     if (uniqueNames.length === 1 && query) {
         matSelect.value = encodeURIComponent(uniqueNames[0]);
     }
+
+    onEditOrderMatChange();
 }
 window.onEditOrderFilterChange = onEditOrderFilterChange;
 
-function adminEditOrderAddItem() {
+function onEditOrderMatChange() {
+    const order = state.orders.find(o => o.id === currentEditingOrderId);
+    const storeEl = document.getElementById('edit-order-store');
+    const store = storeEl ? storeEl.value : 'store2';
     const matSelect = document.getElementById('edit-order-mat-select');
+    const batchSelect = document.getElementById('edit-order-batch-select');
+    const hintEl = document.getElementById('edit-order-stock-hint');
+    const qtyInput = document.getElementById('edit-order-qty');
+
+    if (!matSelect || !batchSelect) return;
+
+    const rawName = matSelect.value ? decodeURIComponent(matSelect.value) : '';
+    if (!rawName) {
+        batchSelect.innerHTML = `<option value="auto">⚡ تلقائي (أقرب نفاذ FEFO)</option>`;
+        if (hintEl) hintEl.innerHTML = '';
+        return;
+    }
+
+    let matching = getEditOrderVirtualMaterials(order).filter(m => (m.name || '').toLowerCase() === rawName.toLowerCase() && m.quantity > 0);
+    if (store !== 'all') {
+        matching = matching.filter(m => m.store === store);
+    }
+    matching.sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+
+    const totalQty = matching.reduce((s, m) => s + m.quantity, 0);
+    if (hintEl) {
+        const sText = store === 'store1' ? 'في مخزن 1' : store === 'store2' ? 'في مخزن 2' : 'في كافة المخازن';
+        hintEl.innerHTML = `الرصيد المتاح حالياً لهذه المادة (${sText}): <strong style="color:var(--primary); font-size:0.9rem;">${totalQty}</strong> قطعة`;
+    }
+    if (qtyInput) {
+        qtyInput.max = totalQty > 0 ? totalQty : 1;
+        qtyInput.value = 1;
+    }
+
+    batchSelect.innerHTML = `<option value="auto">⚡ تلقائي: أقرب تاريخ نفاذ (FEFO) - متوفر: ${totalQty}</option>`;
+    matching.forEach(m => {
+        const sLabel = m.store === 'store1' ? 'مخزن 1' : 'مخزن 2';
+        const optVal = encodeEditBatchOption(m.batchNumber, m.expiryDate, m.store);
+        batchSelect.innerHTML += `<option value="${optVal}">وجبة: ${m.batchNumber} | نفاذ: ${m.expiryDate || '—'} | متوفر: ${m.quantity} (${sLabel})</option>`;
+    });
+}
+window.onEditOrderMatChange = onEditOrderMatChange;
+
+function adminEditOrderAddItem() {
+    const order = state.orders.find(o => o.id === currentEditingOrderId);
+    const storeEl = document.getElementById('edit-order-store');
+    const store = storeEl ? storeEl.value : 'store2';
+    const matSelect = document.getElementById('edit-order-mat-select');
+    const batchSelect = document.getElementById('edit-order-batch-select');
     const qtyInput = document.getElementById('edit-order-qty');
     if (!matSelect || !qtyInput) return;
 
     const rawName = matSelect.value ? decodeURIComponent(matSelect.value) : '';
-    const qty = parseInt(qtyInput.value) || 1;
+    const qty = parseInt(qtyInput.value);
 
     if (!rawName) {
         showToast('يرجى اختيار مادة لإضافتها', 'warning');
         return;
     }
-    if (qty <= 0) {
+    if (isNaN(qty) || qty <= 0) {
         showToast('يرجى إدخال كمية صحيحة أكبر من الصفر', 'warning');
         return;
     }
 
-    const existing = editOrderItems.find(i => i.name.toLowerCase() === rawName.toLowerCase());
-    if (existing) {
-        existing.quantity += qty;
-        showToast(`تمت زيادة كمية "${rawName}" في الطلبية إلى ${existing.quantity}`, 'info');
+    const parsedBatch = decodeEditBatchOption(batchSelect ? batchSelect.value : 'auto');
+    const virtualMats = getEditOrderVirtualMaterials(order);
+    let matching = virtualMats.filter(m => (m.name || '').toLowerCase() === rawName.toLowerCase() && m.quantity > 0);
+    if (store !== 'all') {
+        matching = matching.filter(m => m.store === store);
+    }
+
+    let refMat = matching[0] || virtualMats.find(m => (m.name || '').toLowerCase() === rawName.toLowerCase());
+
+    if (parsedBatch) {
+        const specific = matching.find(m =>
+            String(m.batchNumber) === String(parsedBatch.batchNumber) &&
+            m.store === parsedBatch.store &&
+            (!parsedBatch.expiryDate || m.expiryDate === parsedBatch.expiryDate)
+        );
+        if (!specific) {
+            showToast('الوجبة / الدفعة المحددة غير متوفرة حالياً', 'danger');
+            return;
+        }
+        const alreadySameBatch = editOrderItems
+            .filter(i => i.batchMode === 'specific' &&
+                i.name.toLowerCase() === rawName.toLowerCase() &&
+                String(i.batchNumber) === String(specific.batchNumber) &&
+                (i.expiryDate || '') === (specific.expiryDate || '') &&
+                i.store === specific.store)
+            .reduce((s, i) => s + (parseInt(i.quantity) || 0), 0);
+
+        if (qty + alreadySameBatch > specific.quantity) {
+            showToast(`الكمية المطلوبة (${qty + alreadySameBatch}) تتجاوز الرصيد المتوفر في هذه الوجبة (${specific.quantity})`, 'danger');
+            return;
+        }
+
+        const existing = editOrderItems.find(i =>
+            i.batchMode === 'specific' &&
+            i.name.toLowerCase() === rawName.toLowerCase() &&
+            String(i.batchNumber) === String(specific.batchNumber) &&
+            (i.expiryDate || '') === (specific.expiryDate || '') &&
+            i.store === specific.store
+        );
+        if (existing) {
+            existing.quantity += qty;
+            showToast(`تمت زيادة كمية "${rawName}" (وجبة ${specific.batchNumber}) في الطلبية إلى ${existing.quantity}`, 'info');
+        } else {
+            editOrderItems.push({
+                id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                name: rawName,
+                quantity: qty,
+                category: specific.category || (refMat ? refMat.category : 'STENT'),
+                store: specific.store,
+                storeLabel: getStoreDisplayLabel(specific.store),
+                batchMode: 'specific',
+                batchNumber: String(specific.batchNumber),
+                expiryDate: specific.expiryDate || '',
+                batchLabel: `وجبة: ${specific.batchNumber} (نفاذ: ${specific.expiryDate || '—'})`
+            });
+            showToast(`تمت إضافة "${rawName}" (وجبة ${specific.batchNumber} - ${getStoreDisplayLabel(specific.store)}) إلى الطلبية`, 'success');
+        }
     } else {
-        const refMat = (state.materials || []).find(m => m.name.toLowerCase() === rawName.toLowerCase());
-        editOrderItems.push({
-            id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-            name: rawName,
-            quantity: qty,
-            category: refMat ? refMat.category : 'STENT'
-        });
-        showToast(`تمت إضافة "${rawName}" إلى الطلبية`, 'success');
+        const maxAvail = matching.reduce((s, m) => s + m.quantity, 0);
+        const alreadyInScope = editOrderItems
+            .filter(i => i.name.toLowerCase() === rawName.toLowerCase() && (store === 'all' || i.store === store || i.store === 'all'))
+            .reduce((s, i) => s + (parseInt(i.quantity) || 0), 0);
+
+        if (qty + alreadyInScope > maxAvail) {
+            showToast(`الكمية المطلوبة (${qty + alreadyInScope}) تتجاوز الرصيد المتوفر (${maxAvail})`, 'danger');
+            return;
+        }
+
+        const existing = editOrderItems.find(i =>
+            i.batchMode !== 'specific' &&
+            i.name.toLowerCase() === rawName.toLowerCase() &&
+            i.store === store
+        );
+        if (existing) {
+            existing.quantity += qty;
+            showToast(`تمت زيادة كمية "${rawName}" في الطلبية إلى ${existing.quantity}`, 'info');
+        } else {
+            editOrderItems.push({
+                id: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                name: rawName,
+                quantity: qty,
+                category: refMat ? refMat.category : 'STENT',
+                store: store,
+                storeLabel: getStoreDisplayLabel(store),
+                batchMode: 'auto',
+                batchNumber: null,
+                expiryDate: null,
+                batchLabel: '⚡ تلقائي (أقرب نفاذ FEFO)'
+            });
+            showToast(`تمت إضافة "${rawName}" (${getStoreDisplayLabel(store)}) إلى الطلبية`, 'success');
+        }
     }
 
     qtyInput.value = 1;
     renderEditOrderItemsTable();
+    onEditOrderMatChange();
 }
 window.adminEditOrderAddItem = adminEditOrderAddItem;
 
@@ -3547,6 +3896,9 @@ function submitAdminEditOrder() {
         newCustDisplayName = state.users[newCustUsername].name;
     }
 
+    const storeSelect = document.getElementById('edit-order-store');
+    const selectedDefaultStore = storeSelect ? storeSelect.value : 'store2';
+
     const notesInput = document.getElementById('edit-order-notes');
     const newNotes = notesInput ? notesInput.value.trim() : order.notes;
 
@@ -3555,11 +3907,18 @@ function submitAdminEditOrder() {
         order.customerId = newCustUsername;
         order.customerName = newCustDisplayName;
         order.notes = newNotes;
+        order.preferredStore = selectedDefaultStore;
         order.items = editOrderItems.map(i => ({
             id: i.id || ('item-' + Date.now()),
             name: i.name,
             quantity: parseInt(i.quantity) || 1,
-            category: i.category || 'STENT'
+            category: i.category || 'STENT',
+            store: i.store || selectedDefaultStore,
+            storeLabel: i.storeLabel || getStoreDisplayLabel(i.store || selectedDefaultStore),
+            batchMode: i.batchMode === 'specific' ? 'specific' : 'auto',
+            batchNumber: i.batchMode === 'specific' ? i.batchNumber : null,
+            expiryDate: i.batchMode === 'specific' ? i.expiryDate : null,
+            batchLabel: i.batchLabel || '⚡ تلقائي (أقرب نفاذ FEFO)'
         }));
         state.save();
         closeModal('admin-edit-order-modal');
@@ -3574,26 +3933,40 @@ function submitAdminEditOrder() {
         const materialsBackup = JSON.parse(JSON.stringify(state.materials));
         const dispatchedBackup = JSON.parse(JSON.stringify(order.dispatchedItems || []));
 
+        const rollbackAndWarn = (msg) => {
+            state.materials = materialsBackup;
+            order.dispatchedItems = dispatchedBackup;
+            showToast(msg, 'danger');
+        };
+
         // 1. إعادة المواد المصروفة سابقاً لهذه الطلبية إلى المخزن
         if (order.dispatchedItems && order.dispatchedItems.length > 0) {
             order.dispatchedItems.forEach(d => {
-                let m = state.materials.find(mat => 
-                    mat.name === d.materialName && 
-                    mat.batchNumber === d.batchNumber && 
-                    mat.store === d.store
+                let m = state.materials.find(mat =>
+                    (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase() &&
+                    String(mat.batchNumber) === String(d.batchNumber) &&
+                    mat.store === d.store &&
+                    (!d.expiryDate || mat.expiryDate === d.expiryDate)
                 );
+                if (!m) {
+                    m = state.materials.find(mat =>
+                        (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase() &&
+                        String(mat.batchNumber) === String(d.batchNumber) &&
+                        mat.store === d.store
+                    );
+                }
                 if (m) {
-                    m.quantity += d.quantity;
+                    m.quantity += (parseInt(d.quantity) || 0);
                 } else {
-                    const ref = materialsBackup.find(mat => mat.name === d.materialName) || {};
+                    const ref = materialsBackup.find(mat => (mat.name || '').toLowerCase() === (d.materialName || '').toLowerCase()) || {};
                     state.materials.push({
                         id: 'mat-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
                         name: d.materialName,
                         batchNumber: d.batchNumber,
-                        expiryDate: d.expiryDate || new Date(Date.now() + 365*24*60*60*1000).toISOString().split('T')[0],
-                        quantity: d.quantity,
+                        expiryDate: d.expiryDate || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                        quantity: parseInt(d.quantity) || 0,
                         company: ref.company || 'غير محددة',
-                        store: d.store,
+                        store: d.store || 'store2',
                         category: ref.category || 'STENT',
                         sourceType: ref.sourceType || 'عامة',
                         price: ref.price || 0
@@ -3602,36 +3975,66 @@ function submitAdminEditOrder() {
             });
         }
 
-        // 2. التحقق من كفاية الأرصدة للمواد والكميات الجديدة بعد إعادة الصرف
-        for (let item of editOrderItems) {
-            const reqQty = parseInt(item.quantity) || 1;
-            const availableTotal = state.materials
-                .filter(m => m.name.toLowerCase() === item.name.toLowerCase())
-                .reduce((s, m) => s + m.quantity, 0);
+        // 2. خصم المواد المحددة بوجبة وتاريخ صلاحية ومخزن معين أولاً ثم التلقائي FEFO
+        const newDispatchedItems = [];
 
-            if (availableTotal < reqQty) {
-                // استعادة النسخة الاحتياطية وإلغاء التعديل
-                state.materials = materialsBackup;
-                order.dispatchedItems = dispatchedBackup;
-                showToast(`تعذر حفظ التعديل: الكمية المطلوبة لمادة "${item.name}" (${reqQty}) تتجاوز الرصيد المتوفر في المخزن (${availableTotal})`, 'danger');
+        // المرحلة الأولى: البنود ذات الوجبة/تاريخ الصلاحية المحدد يدوياً
+        for (let item of editOrderItems) {
+            if (item.batchMode !== 'specific') continue;
+            const reqQty = parseInt(item.quantity) || 1;
+            let batch = state.materials.find(m =>
+                (m.name || '').toLowerCase() === (item.name || '').toLowerCase() &&
+                String(m.batchNumber) === String(item.batchNumber) &&
+                m.store === item.store &&
+                (!item.expiryDate || m.expiryDate === item.expiryDate)
+            );
+            if (!batch) {
+                batch = state.materials.find(m =>
+                    (m.name || '').toLowerCase() === (item.name || '').toLowerCase() &&
+                    String(m.batchNumber) === String(item.batchNumber) &&
+                    m.store === item.store
+                );
+            }
+            if (!batch || batch.quantity < reqQty) {
+                rollbackAndWarn(`تعذر حفظ التعديل: الرصيد المتوفر للوجبة (${item.batchNumber}) من مادة "${item.name}" في ${getStoreDisplayLabel(item.store)} هو (${batch ? batch.quantity : 0}) بينما المطلوب (${reqQty})`);
                 return;
             }
+            batch.quantity -= reqQty;
+            newDispatchedItems.push({
+                materialName: batch.name,
+                batchNumber: batch.batchNumber,
+                expiryDate: batch.expiryDate,
+                store: batch.store,
+                quantity: reqQty,
+                manualSelection: true
+            });
         }
 
-        // 3. خصم المواد الجديدة وفق قواعد الصرف FEFO
-        const newDispatchedItems = [];
+        // المرحلة الثانية: البنود التلقائية (FEFO) ضمن المخزن المحدد لكل بند
         for (let item of editOrderItems) {
+            if (item.batchMode === 'specific') continue;
             let remaining = parseInt(item.quantity) || 1;
-            
+            const targetStore = item.store || selectedDefaultStore || 'all';
+
             let matchingBatches = state.materials
-                .filter(m => m.name.toLowerCase() === item.name.toLowerCase() && m.quantity > 0)
-                .sort((a, b) => {
-                    const dateDiff = new Date(a.expiryDate) - new Date(b.expiryDate);
-                    if (dateDiff !== 0) return dateDiff;
-                    if (a.store === 'store2' && b.store !== 'store2') return -1;
-                    if (b.store === 'store2' && a.store !== 'store2') return 1;
-                    return 0;
-                });
+                .filter(m => (m.name || '').toLowerCase() === (item.name || '').toLowerCase() && m.quantity > 0);
+            if (targetStore !== 'all') {
+                matchingBatches = matchingBatches.filter(m => m.store === targetStore);
+            }
+
+            const availableTotal = matchingBatches.reduce((s, m) => s + m.quantity, 0);
+            if (availableTotal < remaining) {
+                rollbackAndWarn(`تعذر حفظ التعديل: الكمية المطلوبة لمادة "${item.name}" (${remaining}) تتجاوز الرصيد المتوفر في ${getStoreDisplayLabel(targetStore)} (${availableTotal})`);
+                return;
+            }
+
+            matchingBatches.sort((a, b) => {
+                const dateDiff = new Date(a.expiryDate) - new Date(b.expiryDate);
+                if (dateDiff !== 0) return dateDiff;
+                if (a.store === 'store2' && b.store !== 'store2') return -1;
+                if (b.store === 'store2' && a.store !== 'store2') return 1;
+                return 0;
+            });
 
             for (let batch of matchingBatches) {
                 if (remaining <= 0) break;
@@ -3643,7 +4046,8 @@ function submitAdminEditOrder() {
                     batchNumber: batch.batchNumber,
                     expiryDate: batch.expiryDate,
                     store: batch.store,
-                    quantity: deduct
+                    quantity: deduct,
+                    manualSelection: false
                 });
             }
         }
@@ -3651,32 +4055,48 @@ function submitAdminEditOrder() {
         // مسح المواد التي رصيدها صفر
         state.cleanUpZeroQuantityMaterials();
 
+        // تجميع المواد للعرض في جدول المواد المطلوبة
+        const aggregatedItems = [];
+        editOrderItems.forEach(i => {
+            const qty = parseInt(i.quantity) || 1;
+            const agg = aggregatedItems.find(a => a.name.toLowerCase() === i.name.toLowerCase());
+            if (agg) {
+                agg.quantity += qty;
+            } else {
+                aggregatedItems.push({
+                    id: i.id || ('item-' + Date.now()),
+                    name: i.name,
+                    quantity: qty,
+                    category: i.category || 'STENT'
+                });
+            }
+        });
+
+        const storesUsed = [...new Set(newDispatchedItems.map(d => d.store === 'store1' ? 'مخزن 1' : 'مخزن 2'))];
+
         // تحديث الطلبية
         order.customerId = newCustUsername;
         order.customerName = newCustDisplayName;
         order.notes = newNotes;
-        order.items = editOrderItems.map(i => ({
-            id: i.id || ('item-' + Date.now()),
-            name: i.name,
-            quantity: parseInt(i.quantity) || 1,
-            category: i.category || 'STENT'
-        }));
+        order.preferredStore = selectedDefaultStore;
+        order.sourceStore = storesUsed.length > 0 ? storesUsed.join(' و ') : 'مخزن 2';
+        order.items = aggregatedItems;
         order.dispatchedItems = newDispatchedItems;
 
         // تسجيل حركة بالسجل
         state.transactions.unshift({
             id: 'tx-' + Date.now() + '-edit-order',
             type: 'transfer',
-            fromStore: 'تعديل طلبية معتمدة: ' + newCustDisplayName,
+            fromStore: 'تعديل طلبية معتمدة (' + order.sourceStore + '): ' + newCustDisplayName,
             toDest: newCustDisplayName,
-            materialName: 'تعديل أصناف وكميات الطلبية',
+            materialName: 'تعديل أصناف وكميات ووجبات الطلبية',
             quantity: editOrderItems.reduce((s, i) => s + (parseInt(i.quantity) || 0), 0),
             date: new Date().toISOString().split('T')[0]
         });
 
         state.save();
         closeModal('admin-edit-order-modal');
-        showToast('تم تعديل الطلبية بنجاح وتحديث أرصدة المخازن بدقة', 'success');
+        showToast('تم تعديل الطلبية بنجاح وتحديث أرصدة المخازن وفق المخزن وتواريخ الصلاحية المحددة', 'success');
         renderAdminDashboard();
         if (typeof renderAdminOrdersTable === 'function') renderAdminOrdersTable();
     }
@@ -5056,13 +5476,19 @@ function openApproveModal(id) {
             const totalAvailable = availableBatches.reduce((sum, b) => sum + b.quantity, 0);
             const isSufficient = totalAvailable >= item.quantity;
 
+            let hasPreselected = false;
             const batchOptions = availableBatches.map(b => {
                 const daysToExpiry = Math.ceil((new Date(b.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
                 const isNearExpiry = daysToExpiry <= 90;
                 const isExpired = daysToExpiry < 0;
                 const storeLabel = b.store === 'store1' ? 'مخزن 1' : 'مخزن 2';
                 const warningTag = isExpired ? ' [منتهي!]' : isNearExpiry ? ' [قريب نفاذ]' : '';
-                return `<option value="${b.id}">وجبة: ${b.batchNumber} | نفاذ: ${b.expiryDate}${warningTag} | متوفر: ${b.quantity} ق (${storeLabel})</option>`;
+                const isPreselected = !hasPreselected && item.batchMode === 'specific' &&
+                    String(item.batchNumber) === String(b.batchNumber) &&
+                    item.store === b.store &&
+                    (!item.expiryDate || item.expiryDate === b.expiryDate);
+                if (isPreselected) hasPreselected = true;
+                return `<option value="${b.id}" ${isPreselected ? 'selected' : ''}>وجبة: ${b.batchNumber} | نفاذ: ${b.expiryDate}${warningTag} | متوفر: ${b.quantity} ق (${storeLabel})</option>`;
             }).join('');
 
             return `
@@ -5085,7 +5511,7 @@ function openApproveModal(id) {
                             <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:normal;">(أو اتركها تلقائي لأقرب نفاذ)</span>
                         </label>
                         <select class="form-control approve-item-batch-select" data-item-index="${idx}" style="font-size:0.85rem; padding:6px 10px;">
-                            <option value="auto" selected>⚡ تلقائي: أقرب تاريخ نفاذ (الأقدم صلاحية أولاً - FEFO)</option>
+                            <option value="auto" ${!hasPreselected ? 'selected' : ''}>⚡ تلقائي: أقرب تاريخ نفاذ (الأقدم صلاحية أولاً - FEFO)</option>
                             ${batchOptions}
                         </select>
                     </div>
@@ -8462,10 +8888,14 @@ window.resetAdminNewOrderScreen = resetAdminNewOrderScreen;
 window.submitAdminCreateOrderScreenForm = submitAdminCreateOrderScreenForm;
 window.openAdminEditOrderModal = openAdminEditOrderModal;
 window.renderEditOrderItemsTable = renderEditOrderItemsTable;
+window.changeEditOrderItemBatch = changeEditOrderItemBatch;
+window.changeEditOrderItemStore = changeEditOrderItemStore;
 window.updateEditOrderItemQty = updateEditOrderItemQty;
 window.changeEditOrderItemQty = changeEditOrderItemQty;
 window.removeEditOrderItem = removeEditOrderItem;
+window.onEditOrderStoreChange = onEditOrderStoreChange;
 window.onEditOrderFilterChange = onEditOrderFilterChange;
+window.onEditOrderMatChange = onEditOrderMatChange;
 window.adminEditOrderAddItem = adminEditOrderAddItem;
 window.submitAdminEditOrder = submitAdminEditOrder;
 window.switchToOrdersTab = switchToOrdersTab;
